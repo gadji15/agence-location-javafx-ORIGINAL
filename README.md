@@ -9,10 +9,10 @@ Application desktop Java (JavaFX + MySQL/MariaDB) qui informatise la gestion d'u
 - Clients : ajout, modification, désactivation / suppression, recherche
 - Véhicules : CRUD, recherche (marque, modèle, immatriculation), statut (disponible, réservé, loué, maintenance…)
 - Parkings : CRUD, capacité
-- Réservations : validation / refus / annulation, création directe pour un client au comptoir, contrôle de disponibilité du véhicule sur la période
-- Contrats : créés automatiquement à la validation d'une réservation ; clôture avec état du retour, kilométrage, frais (retard, carburant, dégradation, remise) et génération de contrats PDF
-- Factures : générées automatiquement à la clôture du contrat, statut impayée / partielle / payée, génération de factures PDF détaillées en FCFA
-- Paiements : espèces, carte, virement, chèque, Wave, Orange Money, Free Money (montants en FCFA), avec icônes vectorielles et libellés lisibles
+- Réservations : validation (`VALIDE`) / refus / annulation, création directe pour un client au comptoir, contrôle de disponibilité du véhicule sur la période
+- Contrats : créés automatiquement à la validation d'une réservation ; statuts en cours, terminé ou résilié ; clôture avec état du retour, kilométrage, frais (retard, carburant, dégradation, remise) et génération de contrats PDF
+- Factures : générées automatiquement à la clôture du contrat ; statuts `NON_PAYEE` / `PAYEE`, avec suivi des paiements partiels via les montants réglé et restant dus ; génération de factures PDF détaillées en FCFA
+- Paiements : espèces, carte, virement, chèque, Wave, Orange Money, Free Money (montants en FCFA), avec historique des paiements validés ou annulés
 - Sanctions : créées automatiquement en cas de dégradation, levées au paiement de la facture
 - Statistiques : chiffre d'affaires encaissé calculé à partir des paiements, réservations par période, répartition par statut et top véhicules / clients filtrables par année et mois
 
@@ -47,9 +47,19 @@ src/main/java/
 Cycle métier principal :
 
 ```
-Demande client (EN_ATTENTE) → Validation admin (ACCEPTEE) → Contrat (montant provisoire)
+Demande client (EN_ATTENTE) → Validation admin (VALIDE) → Contrat (EN_COURS, montant provisoire)
 → Restitution / clôture du contrat (frais éventuels) → Facture → Paiement(s) → Sanction levée
 ```
+
+L'annulation d'une réservation validée marque également son contrat `RESILIE`.
+Une facture reste `NON_PAYEE` tant que son solde est positif; un paiement partiel est
+présenté à partir des montants réglé et restant dus.
+L'enregistrement d'un paiement, la mise à jour de la facture et la levée de sanction
+sont effectués dans une seule transaction. Une annulation change le statut des paiements
+en `ANNULEE` et recalcule la facture sans supprimer l'historique.
+Les suppressions définitives de clients, véhicules, contrats et factures sont refusées
+lorsqu'elles effaceraient ou désolidariseraient des réservations, comptes ou données financières;
+la désactivation reste disponible pour conserver ces dossiers.
 
 La modélisation (MEA, MLD) et le cahier des charges sont dans [`docs/`](docs/).
 
@@ -61,6 +71,12 @@ La modélisation (MEA, MLD) et le cahier des charges sont dans [`docs/`](docs/).
 1. Démarrer **MySQL/MariaDB** depuis le panneau de contrôle XAMPP ou WampServer.
 2. Ouvrir phpMyAdmin → onglet **Importer** → choisir [`sql/agence_location.sql`](sql/agence_location.sql).
    Le script crée la base `agence_location` avec des données de démonstration.
+
+   Pour une base existante, sauvegarder la base puis exécuter une seule fois
+   [`sql/migrations/20261204_align_workflow_statuses.sql`](sql/migrations/20261204_align_workflow_statuses.sql)
+   puis [`sql/migrations/20261204_add_payment_status.sql`](sql/migrations/20261204_add_payment_status.sql)
+   puis [`sql/migrations/20261204_restrict_history_deletes.sql`](sql/migrations/20261204_restrict_history_deletes.sql)
+   avant de lancer la version mise à jour.
 
 ### 2. Lancer l'application
 
@@ -98,5 +114,5 @@ Par défaut, l'application se connecte à `jdbc:mysql://localhost:3306/agence_lo
 ## Limites connues
 
 Projet pédagogique — points à améliorer avant un usage réel :
-- les mots de passe sont stockés en clair (prévoir un hachage BCrypt, la dépendance `jbcrypt` est déjà présente) ;
+- les mots de passe sont hachés avec BCrypt ; les comptes existants stockés en clair sont convertis lors de leur prochaine connexion réussie ;
 - l'envoi d'e-mails est simulé (affichage console).

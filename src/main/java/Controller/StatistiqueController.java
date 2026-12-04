@@ -123,7 +123,7 @@ public class StatistiqueController {
     private String statusLabel(String status) {
         return switch (status) {
             case "EN_ATTENTE" -> "En attente";
-            case "ACCEPTEE" -> "Acceptée";
+            case "VALIDE" -> "Validée";
             case "REFUSEE" -> "Refusée";
             case "ANNULEE" -> "Annulée";
             default -> status.replace('_', ' ');

@@ -370,6 +370,9 @@ public class ClientController {
             if (success) {
                 view.hideForm();
                 loadClients();
+            } else if (!client.isActif()) {
+                view.showError("Suppression définitive refusée : ce client est lié à une réservation, " +
+                        "une sanction ou un compte utilisateur. Gardez-le inactif pour préserver l'historique.");
             } else {
                 view.showError("❌ Erreur lors de la suppression.");
             }

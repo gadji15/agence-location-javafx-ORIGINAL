@@ -1,6 +1,7 @@
 package dao;
 
 import utils.DatabaseConnection;
+import utils.PasswordUtil;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -23,8 +24,11 @@ public class UtilisateurDAO {
 
             if (rs.next()) {
                 String storedPassword = rs.getString("motDePasseHash");
-                // Comparaison en clair
-                return storedPassword != null && storedPassword.equals(password);
+                boolean matches = PasswordUtil.matches(password, storedPassword);
+                if (matches && PasswordUtil.needsRehash(storedPassword)) {
+                    return updatePassword(userId, password);
+                }
+                return matches;
             }
 
         } catch (SQLException e) {
@@ -42,7 +46,7 @@ public class UtilisateurDAO {
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
-            stmt.setString(1, newPassword);
+            stmt.setString(1, PasswordUtil.hash(newPassword));
             stmt.setInt(2, userId);
 
             return stmt.executeUpdate() > 0;

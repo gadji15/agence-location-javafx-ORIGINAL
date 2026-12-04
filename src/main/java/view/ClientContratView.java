@@ -119,7 +119,9 @@ public class ClientContratView {
         filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
 
         statutFilterComboBox = new ComboBox<>();
-        statutFilterComboBox.getItems().addAll("Tous", "Actifs", "Clôturés");
+        statutFilterComboBox.getItems().addAll(
+                "Tous", "En cours", "Terminés", "Résiliés"
+        );
         statutFilterComboBox.setValue("Tous");
         statutFilterComboBox.setPrefWidth(120);
         statutFilterComboBox.getStyleClass().add("input-field");
@@ -198,8 +200,10 @@ public class ClientContratView {
         colMontantFinal = new TableColumn<>("Montant final");
         colMontantFinal.setCellValueFactory(data -> {
             Contrat c = data.getValue();
-            if (c.isActif()) {
+            if (Contrat.STATUT_EN_COURS.equals(c.getStatut())) {
                 return new SimpleStringProperty("⏳ En attente");
+            } else if (Contrat.STATUT_RESILIE.equals(c.getStatut())) {
+                return new SimpleStringProperty("Résilié");
             } else {
                 return new SimpleStringProperty(FormatUtil.formatFCFA(c.getMontantTotal()));
             }
@@ -232,7 +236,12 @@ public class ClientContratView {
         // Colonne Statut
         colStatut = new TableColumn<>("Statut");
         colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().isActif() ? "✅ Actif" : "📦 Clôturé";
+            String statut = switch (data.getValue().getStatut()) {
+                case Contrat.STATUT_EN_COURS -> "⏳ En cours";
+                case Contrat.STATUT_TERMINE -> "📦 Terminé";
+                case Contrat.STATUT_RESILIE -> "🚫 Résilié";
+                default -> data.getValue().getStatut();
+            };
             return new SimpleStringProperty(statut);
         });
         colStatut.setPrefWidth(100);
@@ -258,15 +267,19 @@ public class ClientContratView {
         totalLabel.setStyle("-fx-text-fill: #2c3e50;");
         totalLabel.setId("totalLabel");
 
-        Label actifLabel = new Label("✅ Actifs: 0");
+        Label actifLabel = new Label("⏳ En cours: 0");
         actifLabel.setStyle("-fx-text-fill: #2ecc71;");
         actifLabel.setId("actifLabel");
 
-        Label clotureLabel = new Label("📦 Clôturés: 0");
+        Label clotureLabel = new Label("📦 Terminés: 0");
         clotureLabel.setStyle("-fx-text-fill: #95a5a6;");
         clotureLabel.setId("clotureLabel");
 
-        statsBar.getChildren().addAll(statsLabel, totalLabel, actifLabel, clotureLabel);
+        Label resilieLabel = new Label("🚫 Résiliés: 0");
+        resilieLabel.setStyle("-fx-text-fill: #e74c3c;");
+        resilieLabel.setId("resilieLabel");
+
+        statsBar.getChildren().addAll(statsLabel, totalLabel, actifLabel, clotureLabel, resilieLabel);
         return statsBar;
     }
 
@@ -281,7 +294,7 @@ public class ClientContratView {
         }
     }
 
-    public void updateStats(int total, int actifs, int clotures) {
+    public void updateStats(int total, int enCours, int termines, int resilies) {
         for (javafx.scene.Node node : ((HBox) root.getChildren().get(2)).getChildren()) {
             if (node instanceof Label) {
                 Label label = (Label) node;
@@ -289,8 +302,9 @@ public class ClientContratView {
                 if (id != null) {
                     switch (id) {
                         case "totalLabel" -> label.setText("Total: " + total);
-                        case "actifLabel" -> label.setText("✅ Actifs: " + actifs);
-                        case "clotureLabel" -> label.setText("📦 Clôturés: " + clotures);
+                        case "actifLabel" -> label.setText("⏳ En cours: " + enCours);
+                        case "clotureLabel" -> label.setText("📦 Terminés: " + termines);
+                        case "resilieLabel" -> label.setText("🚫 Résiliés: " + resilies);
                     }
                 }
             }

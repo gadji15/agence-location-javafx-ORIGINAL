@@ -8,9 +8,12 @@ import javafx.scene.layout.*;
 import model.Parking;
 import model.Reservation;
 import model.Vehicule;
+import utils.FormatUtil;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 public class ClientReservationView {
@@ -47,6 +50,7 @@ public class ClientReservationView {
     private Button submitReservationButton;
     private Button cancelReservationButton;
     private Label formErrorLabel;
+    private Label estimatedAmountLabel;
 
     // ===== FORMATTEUR =====
     private DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -115,7 +119,10 @@ public class ClientReservationView {
         filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
 
         statutFilterComboBox = new ComboBox<>();
-        statutFilterComboBox.getItems().addAll("Tous", "EN_ATTENTE", "ACCEPTEE", "REFUSEE", "ANNULEE");
+        statutFilterComboBox.getItems().addAll(
+                "Tous", Reservation.STATUT_EN_ATTENTE, Reservation.STATUT_VALIDE,
+                Reservation.STATUT_REFUSEE, Reservation.STATUT_ANNULEE
+        );
         statutFilterComboBox.setValue("Tous");
         statutFilterComboBox.setPrefWidth(120);
         statutFilterComboBox.getStyleClass().add("input-field");
@@ -239,7 +246,17 @@ public class ClientReservationView {
 
         buttonBox.getChildren().addAll(cancelReservationButton, submitReservationButton);
 
-        reservationFormContainer.getChildren().addAll(formTitle, formGrid, formErrorLabel, buttonBox);
+        estimatedAmountLabel = new Label();
+        estimatedAmountLabel.setStyle("-fx-text-fill: #2c3e50; -fx-font-size: 13; -fx-font-weight: bold;");
+        updateEstimatedAmount();
+
+        vehiculeComboBox.valueProperty().addListener((obs, oldValue, newValue) -> updateEstimatedAmount());
+        dateDebutPicker.valueProperty().addListener((obs, oldValue, newValue) -> updateEstimatedAmount());
+        dateFinPicker.valueProperty().addListener((obs, oldValue, newValue) -> updateEstimatedAmount());
+
+        reservationFormContainer.getChildren().addAll(
+                formTitle, formGrid, estimatedAmountLabel, formErrorLabel, buttonBox
+        );
         return reservationFormContainer;
     }
 
@@ -259,7 +276,47 @@ public class ClientReservationView {
         lieuPriseEnChargeComboBox.setValue(null);
         lieuRetourComboBox.setValue(null);
         formErrorLabel.setVisible(false);
+        formErrorLabel.setManaged(false);
         formErrorLabel.setText("");
+        updateEstimatedAmount();
+    }
+
+    public boolean openReservationFormFor(Vehicule vehicule) {
+        clearForm();
+        reservationFormContainer.setVisible(true);
+        reservationFormContainer.setManaged(true);
+
+        if (vehicule == null) {
+            return false;
+        }
+
+        Vehicule availableVehicule = vehiculeComboBox.getItems().stream()
+                .filter(option -> option.getIdVehicule() == vehicule.getIdVehicule())
+                .findFirst()
+                .orElse(null);
+        if (availableVehicule == null) {
+            return false;
+        }
+
+        vehiculeComboBox.setValue(availableVehicule);
+        dateDebutPicker.requestFocus();
+        return true;
+    }
+
+    private void updateEstimatedAmount() {
+        Vehicule vehicule = vehiculeComboBox.getValue();
+        LocalDate dateDebut = dateDebutPicker.getValue();
+        LocalDate dateFin = dateFinPicker.getValue();
+
+        if (vehicule == null || dateDebut == null || dateFin == null || !dateFin.isAfter(dateDebut)) {
+            estimatedAmountLabel.setText("Estimation provisoire : sélectionnez le véhicule et des dates valides.");
+            return;
+        }
+
+        long nombreJours = ChronoUnit.DAYS.between(dateDebut, dateFin) + 1;
+        double montantEstime = vehicule.getPrixJournalier() * nombreJours;
+        estimatedAmountLabel.setText("Estimation provisoire (" + nombreJours + " jour(s)) : "
+                + FormatUtil.formatFCFA(montantEstime));
     }
 
     private void createTable() {
@@ -306,10 +363,10 @@ public class ClientReservationView {
         colStatut.setCellValueFactory(data -> {
             String statut = data.getValue().getStatut();
             String emoji = switch (statut) {
-                case "EN_ATTENTE" -> "⏳";
-                case "ACCEPTEE" -> "✅";
-                case "REFUSEE" -> "❌";
-                case "ANNULEE" -> "🚫";
+                case Reservation.STATUT_EN_ATTENTE -> "⏳";
+                case Reservation.STATUT_VALIDE -> "✅";
+                case Reservation.STATUT_REFUSEE -> "❌";
+                case Reservation.STATUT_ANNULEE -> "🚫";
                 default -> "⚪";
             };
             return new SimpleStringProperty(emoji + " " + statut);
@@ -342,7 +399,8 @@ public class ClientReservationView {
                     boolean datePassee = reservation.getDateDebut() != null &&
                             reservation.getDateDebut().isBefore(LocalDateTime.now());
 
-                    boolean peutAnnuler = ("EN_ATTENTE".equals(statut) || "ACCEPTEE".equals(statut))
+                    boolean peutAnnuler = (Reservation.STATUT_EN_ATTENTE.equals(statut)
+                            || Reservation.STATUT_VALIDE.equals(statut))
                             && !datePassee;
 
                     if (peutAnnuler) {
@@ -399,7 +457,7 @@ public class ClientReservationView {
         enAttenteLabel.setStyle("-fx-text-fill: #f39c12;");
         enAttenteLabel.setId("enAttenteLabel");
 
-        Label accepteeLabel = new Label("✅ Acceptées: 0");
+        Label accepteeLabel = new Label("✅ Validées: 0");
         accepteeLabel.setStyle("-fx-text-fill: #2ecc71;");
         accepteeLabel.setId("accepteeLabel");
 
@@ -435,7 +493,7 @@ public class ClientReservationView {
                     switch (id) {
                         case "totalLabel" -> label.setText("Total: " + total);
                         case "enAttenteLabel" -> label.setText("⏳ En attente: " + enAttente);
-                        case "accepteeLabel" -> label.setText("✅ Acceptées: " + acceptees);
+                        case "accepteeLabel" -> label.setText("✅ Validées: " + acceptees);
                         case "refuseeLabel" -> label.setText("❌ Refusées: " + refusees);
                         case "annuleeLabel" -> label.setText("🚫 Annulées: " + annulees);
                     }

@@ -106,7 +106,7 @@ public class ContratManagementView {
         filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
 
         filterComboBox = new ComboBox<>();
-        filterComboBox.getItems().addAll("Tous", "Actifs", "Clôturés");
+        filterComboBox.getItems().addAll("Tous", "En cours", "Terminés", "Résiliés");
         filterComboBox.setValue("Tous");
         filterComboBox.setPrefWidth(120);
         filterComboBox.getStyleClass().add("input-field");
@@ -195,8 +195,10 @@ public class ContratManagementView {
         colMontantFinal = new TableColumn<>("Montant final");
         colMontantFinal.setCellValueFactory(data -> {
             Contrat c = data.getValue();
-            if (c.isActif()) {
+            if (Contrat.STATUT_EN_COURS.equals(c.getStatut())) {
                 return new SimpleStringProperty("⏳ En attente");
+            } else if (Contrat.STATUT_RESILIE.equals(c.getStatut())) {
+                return new SimpleStringProperty("Résilié");
             } else {
                 return new SimpleStringProperty(FormatUtil.formatFCFA(c.getMontantTotal()));
             }
@@ -222,7 +224,12 @@ public class ContratManagementView {
         // Colonne Statut
         colStatut = new TableColumn<>("Statut");
         colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().isActif() ? "✅ Actif" : "📦 Clôturé";
+            String statut = switch (data.getValue().getStatut()) {
+                case Contrat.STATUT_EN_COURS -> "⏳ En cours";
+                case Contrat.STATUT_TERMINE -> "📦 Terminé";
+                case Contrat.STATUT_RESILIE -> "🚫 Résilié";
+                default -> data.getValue().getStatut();
+            };
             return new SimpleStringProperty(statut);
         });
         colStatut.setPrefWidth(100);
@@ -251,8 +258,8 @@ public class ContratManagementView {
                 } else {
                     Contrat contrat = getTableView().getItems().get(getIndex());
 
-                    cloturerBtn.setVisible(contrat.isActif());
-                    factureBtn.setVisible(!contrat.isActif());
+                    cloturerBtn.setVisible(Contrat.STATUT_EN_COURS.equals(contrat.getStatut()));
+                    factureBtn.setVisible(!Contrat.STATUT_EN_COURS.equals(contrat.getStatut()));
                     deleteBtn.setVisible(true);
 
                     cloturerBtn.setOnAction(e -> {

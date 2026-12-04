@@ -40,6 +40,7 @@ CREATE TABLE `client` (
   `email` varchar(100) NOT NULL,
   `telephone` varchar(20) NOT NULL,
   `adresse` varchar(255) DEFAULT NULL,
+  `permisConduire` varchar(50) DEFAULT NULL,
   `dateInscription` timestamp NOT NULL DEFAULT current_timestamp(),
   `actif` tinyint(1) DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -76,7 +77,7 @@ CREATE TABLE `contratlocation` (
   `remise` decimal(10,2) DEFAULT 0.00,
   `montantTotal` decimal(10,2) NOT NULL,
   `montantProvisoire` decimal(10,2) DEFAULT 0.00,
-  `actif` tinyint(1) DEFAULT 1,
+  `statut` enum('EN_COURS','TERMINE','RESILIE') NOT NULL DEFAULT 'EN_COURS',
   `dateCreation` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -84,9 +85,9 @@ CREATE TABLE `contratlocation` (
 -- Déchargement des données de la table `contratlocation`
 --
 
-INSERT INTO `contratlocation` (`idContrat`, `idReservation`, `dateSignature`, `dateDebutEffective`, `dateFinEffective`, `etatRetour`, `kilometrageFinal`, `nombreJours`, `prixJournalier`, `sousTotal`, `fraisRetourDiffere`, `fraisCarburant`, `fraisRetard`, `fraisDegradation`, `remise`, `montantTotal`, `montantProvisoire`, `actif`, `dateCreation`) VALUES
-(13, 27, '2026-09-19 14:59:26', '2026-09-20 10:00:00', '2026-09-25 10:00:00', 'BON', 40000, 6, 3500.00, 21000.00, 0.00, 0.00, 0.00, 3000.00, 0.00, 24000.00, 21000.00, 0, '2026-09-19 14:59:26'),
-(14, 28, '2026-09-19 15:01:06', '2026-09-25 10:00:00', '2026-09-30 10:00:00', 'BON', 5000, 6, 4500.00, 27000.00, 0.00, 0.00, 0.00, 5000.00, 0.00, 32000.00, 27000.00, 0, '2026-09-19 15:01:06');
+INSERT INTO `contratlocation` (`idContrat`, `idReservation`, `dateSignature`, `dateDebutEffective`, `dateFinEffective`, `etatRetour`, `kilometrageFinal`, `nombreJours`, `prixJournalier`, `sousTotal`, `fraisRetourDiffere`, `fraisCarburant`, `fraisRetard`, `fraisDegradation`, `remise`, `montantTotal`, `montantProvisoire`, `statut`, `dateCreation`) VALUES
+(13, 27, '2026-09-19 14:59:26', '2026-09-20 10:00:00', '2026-09-25 10:00:00', 'BON', 40000, 6, 3500.00, 21000.00, 0.00, 0.00, 0.00, 3000.00, 0.00, 24000.00, 21000.00, 'TERMINE', '2026-09-19 14:59:26'),
+(14, 28, '2026-09-19 15:01:06', '2026-09-25 10:00:00', '2026-09-30 10:00:00', 'BON', 5000, 6, 4500.00, 27000.00, 0.00, 0.00, 0.00, 5000.00, 0.00, 32000.00, 27000.00, 'TERMINE', '2026-09-19 15:01:06');
 
 --
 -- Déclencheurs `contratlocation`
@@ -159,7 +160,7 @@ CREATE TABLE `facture` (
   `montantTotal` decimal(10,2) NOT NULL CHECK (`montantTotal` >= 0),
   `montantPaye` decimal(10,2) DEFAULT 0.00,
   `resteAPayer` decimal(10,2) DEFAULT 0.00,
-  `statut` enum('IMPAYEE','PARTIELLE','PAYEE') DEFAULT 'IMPAYEE',
+  `statut` enum('PAYEE','NON_PAYEE') NOT NULL DEFAULT 'NON_PAYEE',
   `pdfPath` varchar(255) DEFAULT NULL,
   `datePaiement` datetime DEFAULT NULL,
   `dateCreation` timestamp NOT NULL DEFAULT current_timestamp()
@@ -183,6 +184,7 @@ CREATE TABLE `paiement` (
   `idPaiement` int(11) NOT NULL,
   `idFacture` int(11) NOT NULL,
   `mode` enum('ESPECE','CARTE','VIREMENT','CHEQUE','MOBILE_MONEY','WAVE','ORANGE_MONEY','FREE_MONEY') NOT NULL,
+  `statut` enum('EN_ATTENTE','VALIDE','ANNULEE') NOT NULL DEFAULT 'VALIDE',
   `montantPaye` decimal(10,2) NOT NULL CHECK (`montantPaye` > 0),
   `devise` varchar(3) DEFAULT 'XOF',
   `datePaiement` datetime NOT NULL,
@@ -195,10 +197,10 @@ CREATE TABLE `paiement` (
 -- Déchargement des données de la table `paiement`
 --
 
-INSERT INTO `paiement` (`idPaiement`, `idFacture`, `mode`, `montantPaye`, `devise`, `datePaiement`, `referenceTransaction`, `notes`, `dateCreation`) VALUES
-(4, 5, 'WAVE', 24000.00, 'XOF', '2026-09-19 15:00:15', NULL, NULL, '2026-09-19 15:00:15'),
-(5, 6, 'WAVE', 27000.00, 'XOF', '2026-09-19 15:02:03', NULL, NULL, '2026-09-19 15:02:03'),
-(10, 6, 'WAVE', 5000.00, 'XOF', '2026-09-19 15:29:21', NULL, NULL, '2026-09-19 15:29:21');
+INSERT INTO `paiement` (`idPaiement`, `idFacture`, `mode`, `statut`, `montantPaye`, `devise`, `datePaiement`, `referenceTransaction`, `notes`, `dateCreation`) VALUES
+(4, 5, 'WAVE', 'VALIDE', 24000.00, 'XOF', '2026-09-19 15:00:15', NULL, NULL, '2026-09-19 15:00:15'),
+(5, 6, 'WAVE', 'VALIDE', 27000.00, 'XOF', '2026-09-19 15:02:03', NULL, NULL, '2026-09-19 15:02:03'),
+(10, 6, 'WAVE', 'VALIDE', 5000.00, 'XOF', '2026-09-19 15:29:21', NULL, NULL, '2026-09-19 15:29:21');
 
 -- --------------------------------------------------------
 
@@ -239,7 +241,7 @@ CREATE TABLE `reservation` (
   `dateDebut` datetime NOT NULL,
   `dateFin` datetime NOT NULL,
   `dateDemande` timestamp NOT NULL DEFAULT current_timestamp(),
-  `statut` enum('EN_ATTENTE','ACCEPTEE','REFUSEE','ANNULEE') DEFAULT 'EN_ATTENTE',
+  `statut` enum('EN_ATTENTE','VALIDE','REFUSEE','ANNULEE') NOT NULL DEFAULT 'EN_ATTENTE',
   `lieuPriseEnCharge` varchar(255) NOT NULL,
   `lieuRetour` varchar(255) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -249,8 +251,8 @@ CREATE TABLE `reservation` (
 --
 
 INSERT INTO `reservation` (`idReservation`, `idClient`, `idVehicule`, `dateDebut`, `dateFin`, `dateDemande`, `statut`, `lieuPriseEnCharge`, `lieuRetour`) VALUES
-(27, 10, 3, '2026-09-20 10:00:00', '2026-09-25 10:00:00', '2026-09-19 14:59:26', 'ACCEPTEE', 'Parking Aéroport', 'Parking Aéroport'),
-(28, 10, 1, '2026-09-25 10:00:00', '2026-09-30 10:00:00', '2026-09-19 15:01:06', 'ACCEPTEE', 'Parking Aéroport', 'Parking Nord');
+(27, 10, 3, '2026-09-20 10:00:00', '2026-09-25 10:00:00', '2026-09-19 14:59:26', 'VALIDE', 'Parking Aéroport', 'Parking Aéroport'),
+(28, 10, 1, '2026-09-25 10:00:00', '2026-09-30 10:00:00', '2026-09-19 15:01:06', 'VALIDE', 'Parking Aéroport', 'Parking Nord');
 
 --
 -- Déclencheurs `reservation`
@@ -323,8 +325,8 @@ CREATE TABLE `utilisateur` (
 --
 
 INSERT INTO `utilisateur` (`idUtilisateur`, `email`, `motDePasseHash`, `role`, `idClient`, `dateCreation`, `dernierAcces`, `actif`) VALUES
-(4, 'admin@agence.com', 'admin123', 'ADMIN', NULL, '2026-09-03 10:54:50', '2026-09-19 15:28:59', 1),
-(5, 'client@demo.sn', 'client123', 'CLIENT', 10, '2026-09-05 04:31:35', '2026-09-19 15:31:07', 1);
+(4, 'admin@agence.com', '$2a$10$g9mTofk5456VknMmvdQRKO.O5B55.b5fBmtR5ofyf2LP2tfn17wZi', 'ADMIN', NULL, '2026-09-03 10:54:50', '2026-09-19 15:28:59', 1),
+(5, 'client@demo.sn', '$2a$10$3Xi3OJBPxTuyn9OvUfxJ5ez3vBW7nan35y33iujrrEh2Tq6a1KyZ.', 'CLIENT', 10, '2026-09-05 04:31:35', '2026-09-19 15:31:07', 1);
 
 -- --------------------------------------------------------
 
@@ -509,40 +511,40 @@ ALTER TABLE `vehicule`
 -- Contraintes pour la table `contratlocation`
 --
 ALTER TABLE `contratlocation`
-  ADD CONSTRAINT `contratlocation_ibfk_1` FOREIGN KEY (`idReservation`) REFERENCES `reservation` (`idReservation`) ON DELETE CASCADE;
+  ADD CONSTRAINT `contratlocation_ibfk_1` FOREIGN KEY (`idReservation`) REFERENCES `reservation` (`idReservation`) ON DELETE RESTRICT;
 
 --
 -- Contraintes pour la table `facture`
 --
 ALTER TABLE `facture`
-  ADD CONSTRAINT `facture_ibfk_1` FOREIGN KEY (`idContrat`) REFERENCES `contratlocation` (`idContrat`) ON DELETE CASCADE;
+  ADD CONSTRAINT `facture_ibfk_1` FOREIGN KEY (`idContrat`) REFERENCES `contratlocation` (`idContrat`) ON DELETE RESTRICT;
 
 --
 -- Contraintes pour la table `paiement`
 --
 ALTER TABLE `paiement`
-  ADD CONSTRAINT `paiement_ibfk_1` FOREIGN KEY (`idFacture`) REFERENCES `facture` (`idFacture`) ON DELETE CASCADE;
+  ADD CONSTRAINT `paiement_ibfk_1` FOREIGN KEY (`idFacture`) REFERENCES `facture` (`idFacture`) ON DELETE RESTRICT;
 
 --
 -- Contraintes pour la table `reservation`
 --
 ALTER TABLE `reservation`
-  ADD CONSTRAINT `reservation_ibfk_1` FOREIGN KEY (`idClient`) REFERENCES `client` (`idClient`) ON DELETE CASCADE,
-  ADD CONSTRAINT `reservation_ibfk_2` FOREIGN KEY (`idVehicule`) REFERENCES `vehicule` (`idVehicule`) ON DELETE CASCADE;
+  ADD CONSTRAINT `reservation_ibfk_1` FOREIGN KEY (`idClient`) REFERENCES `client` (`idClient`) ON DELETE RESTRICT,
+  ADD CONSTRAINT `reservation_ibfk_2` FOREIGN KEY (`idVehicule`) REFERENCES `vehicule` (`idVehicule`) ON DELETE RESTRICT;
 
 --
 -- Contraintes pour la table `sanction`
 --
 ALTER TABLE `sanction`
-  ADD CONSTRAINT `fk_sanction_facture` FOREIGN KEY (`idFacture`) REFERENCES `facture` (`idFacture`) ON DELETE CASCADE,
-  ADD CONSTRAINT `sanction_ibfk_1` FOREIGN KEY (`idClient`) REFERENCES `client` (`idClient`) ON DELETE CASCADE,
-  ADD CONSTRAINT `sanction_ibfk_2` FOREIGN KEY (`idContrat`) REFERENCES `contratlocation` (`idContrat`) ON DELETE SET NULL;
+  ADD CONSTRAINT `fk_sanction_facture` FOREIGN KEY (`idFacture`) REFERENCES `facture` (`idFacture`) ON DELETE RESTRICT,
+  ADD CONSTRAINT `sanction_ibfk_1` FOREIGN KEY (`idClient`) REFERENCES `client` (`idClient`) ON DELETE RESTRICT,
+  ADD CONSTRAINT `sanction_ibfk_2` FOREIGN KEY (`idContrat`) REFERENCES `contratlocation` (`idContrat`) ON DELETE RESTRICT;
 
 --
 -- Contraintes pour la table `utilisateur`
 --
 ALTER TABLE `utilisateur`
-  ADD CONSTRAINT `utilisateur_ibfk_1` FOREIGN KEY (`idClient`) REFERENCES `client` (`idClient`) ON DELETE CASCADE;
+  ADD CONSTRAINT `utilisateur_ibfk_1` FOREIGN KEY (`idClient`) REFERENCES `client` (`idClient`) ON DELETE RESTRICT;
 
 --
 -- Contraintes pour la table `vehicule`

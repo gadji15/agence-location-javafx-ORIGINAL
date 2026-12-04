@@ -6,6 +6,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import model.Facture;
+import utils.FormatUtil;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -26,6 +27,7 @@ public class ClientFactureView {
     private TableColumn<Facture, String> colContrat;
     private TableColumn<Facture, String> colDateEmission;
     private TableColumn<Facture, String> colMontant;
+    private TableColumn<Facture, String> colResteAPayer;
     private TableColumn<Facture, String> colStatut;
     private TableColumn<Facture, String> colDatePaiement;
     private TableColumn<Facture, Void> colActions;
@@ -103,9 +105,11 @@ public class ClientFactureView {
         filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
 
         statutFilterComboBox = new ComboBox<>();
-        statutFilterComboBox.getItems().addAll("Tous", "PAYEE", "IMPAYEE");
+        statutFilterComboBox.getItems().addAll(
+                "Tous", Facture.STATUT_PAYEE, "PARTIELLE", Facture.STATUT_NON_PAYEE
+        );
         statutFilterComboBox.setValue("Tous");
-        statutFilterComboBox.setPrefWidth(120);
+        statutFilterComboBox.setPrefWidth(140);
         statutFilterComboBox.getStyleClass().add("input-field");
 
         Region spacer = new Region();
@@ -143,15 +147,22 @@ public class ClientFactureView {
 
         // Colonne Montant
         colMontant = new TableColumn<>("Montant");
-        colMontant.setCellValueFactory(data -> new SimpleStringProperty(String.format("%.2f €", data.getValue().getMontantTotal())));
-        colMontant.setPrefWidth(100);
+        colMontant.setCellValueFactory(data ->
+                new SimpleStringProperty(FormatUtil.formatFCFA(data.getValue().getMontantTotal())));
+        colMontant.setPrefWidth(130);
+
+        colResteAPayer = new TableColumn<>("Reste à payer");
+        colResteAPayer.setCellValueFactory(data ->
+                new SimpleStringProperty(FormatUtil.formatFCFA(data.getValue().getResteAPayer())));
+        colResteAPayer.setPrefWidth(130);
 
         // Colonne Statut
         colStatut = new TableColumn<>("Statut");
         colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().getStatut();
-            String emoji = "PAYEE".equals(statut) ? "✅ PAYÉE" : "❌ IMPAYÉE";
-            String color = "PAYEE".equals(statut) ? "#2ecc71" : "#e74c3c";
+            Facture facture = data.getValue();
+            String emoji = Facture.STATUT_PAYEE.equals(facture.getStatut())
+                    ? "✅ PAYÉE"
+                    : facture.isPartiellementPayee() ? "🟠 PARTIELLE" : "❌ NON PAYÉE";
             return new SimpleStringProperty(emoji);
         });
         colStatut.setPrefWidth(110);
@@ -198,7 +209,7 @@ public class ClientFactureView {
         });
 
         factureTable.getColumns().addAll(colId, colContrat, colDateEmission, colMontant,
-                colStatut, colDatePaiement, colActions);
+                colResteAPayer, colStatut, colDatePaiement, colActions);
     }
 
     private HBox createStatsBar() {
@@ -218,7 +229,7 @@ public class ClientFactureView {
         payeeLabel.setStyle("-fx-text-fill: #2ecc71;");
         payeeLabel.setId("payeeLabel");
 
-        Label impayeeLabel = new Label("❌ Impayées: 0");
+        Label impayeeLabel = new Label("💳 À régler: 0");
         impayeeLabel.setStyle("-fx-text-fill: #e74c3c;");
         impayeeLabel.setId("impayeeLabel");
 
@@ -246,7 +257,7 @@ public class ClientFactureView {
                     switch (id) {
                         case "totalLabel" -> label.setText("Total: " + total);
                         case "payeeLabel" -> label.setText("✅ Payées: " + payees);
-                        case "impayeeLabel" -> label.setText("❌ Impayées: " + impayees);
+                        case "impayeeLabel" -> label.setText("💳 À régler: " + impayees);
                     }
                 }
             }

@@ -143,7 +143,10 @@ public class ReservationManagementView {
         filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
 
         statutFilterComboBox = new ComboBox<>();
-        statutFilterComboBox.getItems().addAll("Tous", "EN_ATTENTE", "ACCEPTEE", "REFUSEE", "ANNULEE");
+        statutFilterComboBox.getItems().addAll(
+                "Tous", Reservation.STATUT_EN_ATTENTE, Reservation.STATUT_VALIDE,
+                Reservation.STATUT_REFUSEE, Reservation.STATUT_ANNULEE
+        );
         statutFilterComboBox.setValue("Tous");
         statutFilterComboBox.setPrefWidth(130);
         statutFilterComboBox.getStyleClass().add("input-field");
@@ -552,10 +555,10 @@ public class ReservationManagementView {
         colStatut.setCellValueFactory(data -> {
             String statut = data.getValue().getStatut();
             String emoji = switch (statut) {
-                case "EN_ATTENTE" -> "⏳";
-                case "ACCEPTEE" -> "✅";
-                case "REFUSEE" -> "❌";
-                case "ANNULEE" -> "🚫";
+                case Reservation.STATUT_EN_ATTENTE -> "⏳";
+                case Reservation.STATUT_VALIDE -> "✅";
+                case Reservation.STATUT_REFUSEE -> "❌";
+                case Reservation.STATUT_ANNULEE -> "🚫";
                 default -> "⚪";
             };
             return new SimpleStringProperty(emoji + " " + statut);
@@ -594,9 +597,10 @@ public class ReservationManagementView {
                     Reservation reservation = getTableView().getItems().get(getIndex());
 
                     String statut = reservation.getStatut();
-                    acceptBtn.setVisible("EN_ATTENTE".equals(statut));
-                    refuseBtn.setVisible("EN_ATTENTE".equals(statut));
-                    cancelBtn.setVisible("EN_ATTENTE".equals(statut) || "ACCEPTEE".equals(statut));
+                    acceptBtn.setVisible(Reservation.STATUT_EN_ATTENTE.equals(statut));
+                    refuseBtn.setVisible(Reservation.STATUT_EN_ATTENTE.equals(statut));
+                    cancelBtn.setVisible(Reservation.STATUT_EN_ATTENTE.equals(statut)
+                            || Reservation.STATUT_VALIDE.equals(statut));
                     deleteBtn.setVisible(true);
 
                     acceptBtn.setOnAction(e -> {
@@ -640,7 +644,7 @@ public class ReservationManagementView {
         enAttenteLabel.setStyle("-fx-text-fill: #f39c12;");
         enAttenteLabel.setId("enAttenteLabel");
 
-        Label accepteeLabel = new Label("✅ Acceptées: 0");
+        Label accepteeLabel = new Label("✅ Validées: 0");
         accepteeLabel.setStyle("-fx-text-fill: #2ecc71;");
         accepteeLabel.setId("accepteeLabel");
 
@@ -678,7 +682,7 @@ public class ReservationManagementView {
                     switch (id) {
                         case "totalLabel" -> label.setText("Total: " + total);
                         case "enAttenteLabel" -> label.setText("⏳ En attente: " + enAttente);
-                        case "accepteeLabel" -> label.setText("✅ Acceptées: " + acceptees);
+                        case "accepteeLabel" -> label.setText("✅ Validées: " + acceptees);
                         case "refuseeLabel" -> label.setText("❌ Refusées: " + refusees);
                         case "annuleeLabel" -> label.setText("🚫 Annulées: " + annulees);
                     }

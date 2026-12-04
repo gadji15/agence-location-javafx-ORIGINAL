@@ -76,7 +76,7 @@ class PDFGeneratorTest {
         contrat.setSousTotal(27000);
         contrat.setFraisDegradation(5000);
         contrat.setMontantTotal(32000);
-        contrat.setActif(false);
+        contrat.setStatut(Contrat.STATUT_TERMINE);
         return contrat;
     }
 

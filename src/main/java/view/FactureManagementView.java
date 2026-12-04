@@ -40,7 +40,7 @@ public class FactureManagementView {
     // ===== INTERFACE DE CALLBACK =====
     public interface FactureCallback {
         void onMarquerPayee(Facture facture);
-        void onMarquerImpayee(Facture facture);
+        void onAnnulerPaiements(Facture facture);
         void onTelechargerPDF(Facture facture);
         void onDelete(Facture facture);
     }
@@ -109,7 +109,9 @@ public class FactureManagementView {
         filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
 
         statutFilterComboBox = new ComboBox<>();
-        statutFilterComboBox.getItems().addAll("Tous", "PAYEE", "PARTIELLE", "IMPAYEE");
+        statutFilterComboBox.getItems().addAll(
+                "Tous", Facture.STATUT_PAYEE, "PARTIELLE", Facture.STATUT_NON_PAYEE
+        );
         statutFilterComboBox.setValue("Tous");
         statutFilterComboBox.setPrefWidth(130);
         statutFilterComboBox.getStyleClass().add("input-field");
@@ -145,7 +147,7 @@ public class FactureManagementView {
         partielleLabel.setStyle("-fx-text-fill: #f39c12;");
         partielleLabel.setId("partielleLabel");
 
-        Label impayeeLabel = new Label("❌ Impayées: 0");
+        Label impayeeLabel = new Label("❌ Non payées: 0");
         impayeeLabel.setStyle("-fx-text-fill: #e74c3c;");
         impayeeLabel.setId("impayeeLabel");
 
@@ -223,12 +225,10 @@ public class FactureManagementView {
         // Colonne Statut
         colStatut = new TableColumn<>("Statut");
         colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().getStatut();
-            String emoji = switch (statut) {
-                case "PAYEE" -> "✅ PAYÉE";
-                case "PARTIELLE" -> "🟡 PARTIELLE";
-                default -> "❌ IMPAYÉE";
-            };
+            Facture facture = data.getValue();
+            String emoji = Facture.STATUT_PAYEE.equals(facture.getStatut())
+                    ? "✅ PAYÉE"
+                    : facture.isPartiellementPayee() ? "🟡 PARTIELLE" : "❌ NON PAYÉE";
             return new SimpleStringProperty(emoji);
         });
         colStatut.setPrefWidth(120);
@@ -248,7 +248,7 @@ public class FactureManagementView {
         colActions.setPrefWidth(280);
         colActions.setCellFactory(param -> new TableCell<Facture, Void>() {
             private final Button payerBtn = new Button("✅ Payer");
-            private final Button impayerBtn = new Button("❌ Impayer");
+            private final Button impayerBtn = new Button("↩ Annuler");
             private final Button pdfBtn = new Button("📄 PDF");
             private final Button deleteBtn = new Button("🗑️");
             private final HBox actionBox = new HBox(5, payerBtn, impayerBtn, pdfBtn, deleteBtn);
@@ -258,6 +258,7 @@ public class FactureManagementView {
                         "-fx-cursor: hand; -fx-padding: 4 10; -fx-background-radius: 3; -fx-font-size: 11;");
                 impayerBtn.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; " +
                         "-fx-cursor: hand; -fx-padding: 4 10; -fx-background-radius: 3; -fx-font-size: 11;");
+                impayerBtn.setTooltip(new Tooltip("Annuler les paiements validés et conserver leur historique"));
                 pdfBtn.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; " +
                         "-fx-cursor: hand; -fx-padding: 4 10; -fx-background-radius: 3; -fx-font-size: 11;");
                 deleteBtn.setStyle("-fx-background-color: #95a5a6; -fx-text-fill: white; " +
@@ -273,9 +274,9 @@ public class FactureManagementView {
                 } else {
                     Facture facture = getTableView().getItems().get(getIndex());
 
-                    String statut = facture.getStatut();
-                    payerBtn.setVisible(!"PAYEE".equals(statut));
-                    impayerBtn.setVisible("PAYEE".equals(statut) || "PARTIELLE".equals(statut));
+                    boolean payee = Facture.STATUT_PAYEE.equals(facture.getStatut());
+                    payerBtn.setVisible(!payee);
+                    impayerBtn.setVisible(payee || facture.getMontantPaye() > 0);
                     pdfBtn.setVisible(true);
                     deleteBtn.setVisible(true);
 
@@ -291,9 +292,9 @@ public class FactureManagementView {
 
                     impayerBtn.setOnAction(e -> {
                         try {
-                            if (callback != null) callback.onMarquerImpayee(facture);
+                            if (callback != null) callback.onAnnulerPaiements(facture);
                         } catch (Exception ex) {
-                            System.err.println("❌ Erreur bouton Impayer :");
+                            System.err.println("❌ Erreur bouton Non payée :");
                             ex.printStackTrace();
                         }
                     });
@@ -351,7 +352,7 @@ public class FactureManagementView {
                         case "totalLabel" -> label.setText("Total: " + total);
                         case "payeeLabel" -> label.setText("✅ Payées: " + payees);
                         case "partielleLabel" -> label.setText("🟡 Partielles: " + partielles);
-                        case "impayeeLabel" -> label.setText("❌ Impayées: " + impayees);
+                        case "impayeeLabel" -> label.setText("❌ Non payées: " + impayees);
                         case "montantLabel" -> label.setText("💰 Total: " + FormatUtil.formatFCFA(montantTotal));
                         case "payeLabel" -> label.setText("💵 Payé: " + FormatUtil.formatFCFA(montantPaye));
                         case "resteLabel" -> label.setText("⏳ Reste: " + FormatUtil.formatFCFA(resteAPayer));

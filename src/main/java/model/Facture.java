@@ -3,6 +3,9 @@ package model;
 import java.time.LocalDateTime;
 
 public class Facture {
+    public static final String STATUT_PAYEE = "PAYEE";
+    public static final String STATUT_NON_PAYEE = "NON_PAYEE";
+
     private int idFacture;
     private int idContrat;
     private LocalDateTime dateEmission;
@@ -65,6 +68,10 @@ public class Facture {
 
     public double getResteAPayer() { return resteAPayer; }
     public void setResteAPayer(double resteAPayer) { this.resteAPayer = resteAPayer; }
+
+    public boolean isPartiellementPayee() {
+        return montantPaye > 0 && resteAPayer > 0;
+    }
 
     @Override
     public String toString() {

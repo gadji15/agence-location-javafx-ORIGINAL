@@ -4,6 +4,10 @@ package model;
 import java.time.LocalDateTime;
 
 public class Contrat {
+    public static final String STATUT_EN_COURS = "EN_COURS";
+    public static final String STATUT_TERMINE = "TERMINE";
+    public static final String STATUT_RESILIE = "RESILIE";
+
     private int idContrat;
     private int idReservation;
     private LocalDateTime dateSignature;
@@ -13,7 +17,7 @@ public class Contrat {
     private int kilometrageFinal;
     private double montantTotal;
     private double montantProvisoire;   // ← NOUVEAU
-    private boolean actif;
+    private String statut = STATUT_EN_COURS;
 
     // ===== CHAMPS POUR LE CALCUL =====
     private int nombreJours;
@@ -31,7 +35,7 @@ public class Contrat {
     // Constructeur complet
     public Contrat(int idContrat, int idReservation, LocalDateTime dateSignature,
                    LocalDateTime dateDebutEffective, LocalDateTime dateFinEffective,
-                   String etatRetour, int kilometrageFinal, double montantTotal, boolean actif) {
+                   String etatRetour, int kilometrageFinal, double montantTotal, String statut) {
         this.idContrat = idContrat;
         this.idReservation = idReservation;
         this.dateSignature = dateSignature;
@@ -40,13 +44,13 @@ public class Contrat {
         this.etatRetour = etatRetour;
         this.kilometrageFinal = kilometrageFinal;
         this.montantTotal = montantTotal;
-        this.actif = actif;
+        this.statut = statut;
     }
 
     // Constructeur sans ID
     public Contrat(int idReservation, LocalDateTime dateSignature,
                    LocalDateTime dateDebutEffective, LocalDateTime dateFinEffective,
-                   String etatRetour, int kilometrageFinal, double montantTotal, boolean actif) {
+                   String etatRetour, int kilometrageFinal, double montantTotal, String statut) {
         this.idReservation = idReservation;
         this.dateSignature = dateSignature;
         this.dateDebutEffective = dateDebutEffective;
@@ -54,7 +58,7 @@ public class Contrat {
         this.etatRetour = etatRetour;
         this.kilometrageFinal = kilometrageFinal;
         this.montantTotal = montantTotal;
-        this.actif = actif;
+        this.statut = statut;
     }
 
     // Getters et Setters
@@ -86,8 +90,8 @@ public class Contrat {
     public double getMontantProvisoire() { return montantProvisoire; }
     public void setMontantProvisoire(double montantProvisoire) { this.montantProvisoire = montantProvisoire; }
 
-    public boolean isActif() { return actif; }
-    public void setActif(boolean actif) { this.actif = actif; }
+    public String getStatut() { return statut; }
+    public void setStatut(String statut) { this.statut = statut; }
 
     // ===== GETTERS ET SETTERS POUR LES CHAMPS DE CALCUL =====
     public int getNombreJours() { return nombreJours; }

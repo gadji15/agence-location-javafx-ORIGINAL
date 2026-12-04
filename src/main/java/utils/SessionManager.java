@@ -54,41 +54,43 @@ public class SessionManager {
 
             if (rs.next()) {
                 String storedPassword = rs.getString("motDePasseHash");
-
-                System.out.println("========================================");
-                System.out.println("🔐 AUTHENTIFICATION");
-                System.out.println("   Email: " + email);
-                System.out.println("   Mot de passe saisi: " + password);
-                System.out.println("   Mot de passe stocké: " + storedPassword);
-
-                // Comparaison en clair
-                boolean matches = storedPassword != null && storedPassword.equals(password);
+                boolean matches = PasswordUtil.matches(password, storedPassword);
 
                 if (matches) {
-                    currentUserId = rs.getInt("idUtilisateur");
-                    currentUserEmail = rs.getString("email");
-                    currentUserRole = rs.getString("role");
-                    currentClientId = rs.getInt("idClient");
+                    int authenticatedUserId = rs.getInt("idUtilisateur");
+                    String authenticatedEmail = rs.getString("email");
+                    String authenticatedRole = rs.getString("role");
+                    int authenticatedClientId = rs.getInt("idClient");
                     if (rs.wasNull()) {
                         currentClientId = null;
+                    } else {
+                        currentClientId = authenticatedClientId;
                     }
+
+                    if (PasswordUtil.needsRehash(storedPassword)) {
+                        rs.close();
+                        String updateSql = "UPDATE utilisateur SET motDePasseHash = ? " +
+                                "WHERE idUtilisateur = ? AND motDePasseHash = ?";
+                        try (PreparedStatement update = conn.prepareStatement(updateSql)) {
+                            update.setString(1, PasswordUtil.hash(password));
+                            update.setInt(2, authenticatedUserId);
+                            update.setString(3, storedPassword);
+                            if (update.executeUpdate() != 1) {
+                                System.err.println("Impossible de mettre à niveau le mot de passe utilisateur.");
+                                return false;
+                            }
+                        }
+                    }
+
+                    currentUserId = authenticatedUserId;
+                    currentUserEmail = authenticatedEmail;
+                    currentUserRole = authenticatedRole;
                     loginTime = LocalDateTime.now();
                     isLoggedIn = true;
 
                     updateLastAccess(currentUserId);
-
-                    System.out.println("✅ Authentification réussie !");
-                    System.out.println("   ID: " + currentUserId);
-                    System.out.println("   Rôle: " + currentUserRole);
-                    System.out.println("========================================");
                     return true;
-                } else {
-                    System.out.println("❌ Mot de passe incorrect");
-                    System.out.println("========================================");
                 }
-            } else {
-                System.out.println("❌ Utilisateur non trouvé : " + email);
-                System.out.println("========================================");
             }
 
             return false;
@@ -230,14 +232,13 @@ public class SessionManager {
                 clientId = rs.getInt(1);
             }
 
-            // Mot de passe en clair
             String password = "admin123";
 
             // Créer l'utilisateur admin
             String insertUser = "INSERT INTO utilisateur (email, motDePasseHash, role, idClient, actif) VALUES (?, ?, ?, ?, ?)";
             stmt = conn.prepareStatement(insertUser);
             stmt.setString(1, "admin@agence.com");
-            stmt.setString(2, password);
+            stmt.setString(2, PasswordUtil.hash(password));
             stmt.setString(3, "ADMIN");
             stmt.setInt(4, clientId);
             stmt.setBoolean(5, true);
@@ -245,7 +246,6 @@ public class SessionManager {
 
             System.out.println("✅ Compte admin par défaut créé !");
             System.out.println("   Email: admin@agence.com");
-            System.out.println("   Mot de passe: " + password);
 
         } catch (SQLException e) {
             e.printStackTrace();

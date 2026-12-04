@@ -1,20 +1,23 @@
 package Controller;
 
 import dao.VehiculeDAO;
-import javafx.scene.control.Alert;
 import model.Vehicule;
 import view.ClientVehiculeView;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
 
 public class ClientVehiculeController {
 
     private ClientVehiculeView view;
     private VehiculeDAO vehiculeDAO;
+    private final Consumer<Vehicule> onReservationRequested;
 
-    public ClientVehiculeController(ClientVehiculeView view) {
+    public ClientVehiculeController(ClientVehiculeView view, Consumer<Vehicule> onReservationRequested) {
         this.view = view;
         this.vehiculeDAO = new VehiculeDAO();
+        this.onReservationRequested = Objects.requireNonNull(onReservationRequested, "onReservationRequested");
 
         System.out.println("✅ ClientVehiculeController créé");
 
@@ -108,16 +111,8 @@ public class ClientVehiculeController {
     }
 
     private void handleReserver(Vehicule vehicule) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Réservation");
-        alert.setHeaderText("Véhicule: " + vehicule.getMarque() + " " + vehicule.getModele());
-        alert.setContentText(
-                "📌 Pour réserver ce véhicule, rendez-vous dans la section 'Mes Réservations'.\n\n" +
-                        "🔹 Véhicule: " + vehicule.getMarque() + " " + vehicule.getModele() + "\n" +
-                        "🔹 Immatriculation: " + vehicule.getImmatriculation() + "\n" +
-                        "🔹 Prix journalier: " + String.format("%.2f €", vehicule.getPrixJournalier()) + "\n\n" +
-                        "Cliquez sur 'Nouvelle réservation' et sélectionnez ce véhicule."
-        );
-        alert.showAndWait();
+        if (vehicule != null) {
+            onReservationRequested.accept(vehicule);
+        }
     }
 }

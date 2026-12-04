@@ -211,13 +211,13 @@ public class ReservationController {
         String lieuPriseEnCharge = parkingPrise.getNom();
         String lieuRetour = parkingRetour.getNom();
 
-        // ===== CRÉATION AVEC STATUT ACCEPTEE DIRECTEMENT =====
+        // ===== CRÉATION AVEC STATUT VALIDE DIRECTEMENT =====
         Reservation reservation = new Reservation(
                 client.getIdClient(),
                 vehicule.getIdVehicule(),
                 dateDebut,
                 dateFin,
-                "ACCEPTEE",
+                Reservation.STATUT_VALIDE,
                 lieuPriseEnCharge,
                 lieuRetour
         );
@@ -245,7 +245,8 @@ public class ReservationController {
     private void creerReservation(int clientId, int vehiculeId, LocalDateTime dateDebut,
                                   LocalDateTime dateFin, String lieuPriseEnCharge, String lieuRetour) {
         Reservation reservation = new Reservation(
-                clientId, vehiculeId, dateDebut, dateFin, "ACCEPTEE", lieuPriseEnCharge, lieuRetour
+                clientId, vehiculeId, dateDebut, dateFin, Reservation.STATUT_VALIDE,
+                lieuPriseEnCharge, lieuRetour
         );
 
         if (reservationDAO.create(reservation)) {
@@ -317,7 +318,7 @@ public class ReservationController {
 
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Confirmation");
-        alert.setHeaderText("Accepter la réservation #" + reservation.getIdReservation() + " ?");
+        alert.setHeaderText("Valider la réservation #" + reservation.getIdReservation() + " ?");
         alert.setContentText(
                 "Véhicule : " + vehicule.getMarque() + " " + vehicule.getModele() + "\n" +
                         "Période : " + reservation.getDateDebut().toLocalDate() +
@@ -327,12 +328,12 @@ public class ReservationController {
 
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
-            if (reservationDAO.updateStatut(reservation.getIdReservation(), "ACCEPTEE")) {
+            if (reservationDAO.updateStatut(reservation.getIdReservation(), Reservation.STATUT_VALIDE)) {
                 vehiculeDAO.updateStatut(vehicule.getIdVehicule(), "RESERVE");
                 creerContratAutomatique(reservation, vehicule);
 
-                NotificationManager.showSuccess("✅ Acceptée",
-                        "Réservation #" + reservation.getIdReservation() + " acceptée !\n" +
+                NotificationManager.showSuccess("✅ Validée",
+                        "Réservation #" + reservation.getIdReservation() + " validée !\n" +
                                 "Contrat créé automatiquement.");
                 loadReservations();
             } else {
@@ -366,7 +367,7 @@ public class ReservationController {
         contrat.setKilometrageFinal(0);
         contrat.setMontantTotal(montantTotal);
         contrat.setMontantProvisoire(montantTotal);   // ← MONTANT PROVISOIRE
-        contrat.setActif(true);
+        contrat.setStatut(Contrat.STATUT_EN_COURS);
 
         contrat.setNombreJours(nombreJours);
         contrat.setPrixJournalier(prixJournalier);
@@ -420,13 +421,16 @@ public class ReservationController {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Confirmation");
         alert.setHeaderText("Annuler la réservation #" + reservation.getIdReservation() + " ?");
-        alert.setContentText("Voulez-vous annuler cette réservation ?");
+        alert.setContentText("Voulez-vous annuler cette réservation ?"
+                + (Reservation.STATUT_VALIDE.equals(reservation.getStatut())
+                ? "\nLe contrat associé sera marqué comme résilié."
+                : ""));
 
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
             int vehiculeId = reservation.getIdVehicule();
 
-            if (reservationDAO.updateStatut(reservation.getIdReservation(), "ANNULEE")) {
+            if (reservationDAO.annulerAvecResiliationContrat(reservation.getIdReservation())) {
                 libererVehiculeAutomatiquement(vehiculeId);
 
                 NotificationManager.showSuccess("🚫 Annulée",
@@ -442,10 +446,17 @@ public class ReservationController {
     private void deleteReservation(Reservation reservation) {
         if (reservation == null) return;
 
+        if (contratDAO.reservationHasContrat(reservation.getIdReservation())) {
+            NotificationManager.showError("Suppression impossible",
+                    "Cette réservation possède un contrat et ne peut pas être supprimée. " +
+                            "Annulez-la pour conserver l'historique et résilier le contrat.");
+            return;
+        }
+
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Confirmation de suppression");
         alert.setHeaderText("Supprimer la réservation #" + reservation.getIdReservation() + " ?");
-        alert.setContentText("Cette action est définitive et irréversible !");
+        alert.setContentText("Seule une réservation sans contrat associé peut être supprimée.");
 
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
@@ -463,7 +474,9 @@ public class ReservationController {
                                 "Le véhicule est maintenant disponible.");
                 loadReservations();
             } else {
-                NotificationManager.showError("❌ Erreur", "Erreur lors de la suppression.");
+                NotificationManager.showError("Suppression impossible",
+                        "Cette réservation est liée à un contrat ou une erreur SQL est survenue. " +
+                                "L'historique a été conservé.");
             }
         }
     }
@@ -479,7 +492,8 @@ public class ReservationController {
         boolean hasActiveReservation = false;
         for (Reservation r : reservations) {
             System.out.println("   - Réservation #" + r.getIdReservation() + " : " + r.getStatut());
-            if ("ACCEPTEE".equals(r.getStatut()) || "EN_ATTENTE".equals(r.getStatut())) {
+            if (Reservation.STATUT_VALIDE.equals(r.getStatut())
+                    || Reservation.STATUT_EN_ATTENTE.equals(r.getStatut())) {
                 hasActiveReservation = true;
                 break;
             }
@@ -515,7 +529,7 @@ public class ReservationController {
         for (Reservation r : reservations) {
             switch (r.getStatut()) {
                 case "EN_ATTENTE" -> enAttente++;
-                case "ACCEPTEE" -> acceptees++;
+                case Reservation.STATUT_VALIDE -> acceptees++;
                 case "REFUSEE" -> refusees++;
                 case "ANNULEE" -> annulees++;
             }

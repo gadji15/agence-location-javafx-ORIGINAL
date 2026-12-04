@@ -3,6 +3,11 @@ package model;
 import java.time.LocalDateTime;
 
 public class Reservation {
+    public static final String STATUT_EN_ATTENTE = "EN_ATTENTE";
+    public static final String STATUT_VALIDE = "VALIDE";
+    public static final String STATUT_REFUSEE = "REFUSEE";
+    public static final String STATUT_ANNULEE = "ANNULEE";
+
     private int idReservation;
     private int idClient;
     private int idVehicule;

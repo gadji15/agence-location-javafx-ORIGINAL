@@ -25,7 +25,8 @@ public class StatistiqueDAO {
             stats.put("totalReservations", getPeriodCount(conn,
                     "SELECT COUNT(*) FROM reservation WHERE " + reservationPeriod, annee, mois));
             stats.put("caTotal", getPeriodSum(conn,
-                    "SELECT COALESCE(SUM(montantPaye), 0) FROM paiement WHERE devise = 'XOF' AND " +
+                    "SELECT COALESCE(SUM(montantPaye), 0) FROM paiement " +
+                            "WHERE devise = 'XOF' AND statut = 'VALIDE' AND " +
                             paymentPeriod, annee, mois));
         }
         return stats;

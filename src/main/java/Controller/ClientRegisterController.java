@@ -9,6 +9,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.util.Duration;
 import model.Client;
 import utils.DatabaseConnection;
+import utils.PasswordUtil;
 import view.ClientRegisterView;
 
 import java.sql.Connection;
@@ -154,7 +155,7 @@ public class ClientRegisterController {
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, email);
-            stmt.setString(2, password);
+            stmt.setString(2, PasswordUtil.hash(password));
             stmt.setInt(3, clientId);
 
             return stmt.executeUpdate() > 0;

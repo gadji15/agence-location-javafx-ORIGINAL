@@ -86,10 +86,19 @@ public class FactureDAO {
 
     public List<Facture> getByStatut(String statut) {
         List<Facture> factures = new ArrayList<>();
-        String sql = "SELECT * FROM facture WHERE statut = ? ORDER BY dateEmission DESC";
+        String sql;
+        if ("PARTIELLE".equals(statut)) {
+            sql = "SELECT * FROM facture WHERE montantPaye > 0 AND resteAPayer > 0 " +
+                    "ORDER BY dateEmission DESC";
+        } else {
+            sql = "SELECT * FROM facture WHERE statut = ? ORDER BY dateEmission DESC";
+        }
+
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, statut);
+            if (!"PARTIELLE".equals(statut)) {
+                stmt.setString(1, statut);
+            }
             ResultSet rs = stmt.executeQuery();
             while (rs.next()) factures.add(mapResultSetToFacture(rs));
         } catch (SQLException e) { e.printStackTrace(); }
@@ -139,57 +148,6 @@ public class FactureDAO {
         return false;
     }
 
-    /**
-     * Ajoute un paiement à la facture et met à jour le statut
-     */
-    public boolean ajouterPaiement(int factureId, double montantPaye) {
-        Facture facture = getById(factureId);
-        if (facture == null) return false;
-
-        double nouveauMontantPaye = facture.getMontantPaye() + montantPaye;
-        double nouveauReste = facture.getMontantTotal() - nouveauMontantPaye;
-
-        String statut;
-        if (nouveauReste <= 0) {
-            statut = "PAYEE";
-        } else if (nouveauMontantPaye > 0) {
-            statut = "PARTIELLE";
-        } else {
-            statut = "IMPAYEE";
-        }
-
-        String sql = "UPDATE facture SET montantPaye = ?, resteAPayer = ?, statut = ?, " +
-                "datePaiement = ? WHERE idFacture = ?";
-
-        try (Connection conn = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setDouble(1, nouveauMontantPaye);
-            stmt.setDouble(2, Math.max(0, nouveauReste));
-            stmt.setString(3, statut);
-
-            if ("PAYEE".equals(statut)) {
-                stmt.setTimestamp(4, Timestamp.valueOf(LocalDateTime.now()));
-            } else {
-                stmt.setNull(4, Types.TIMESTAMP);
-            }
-            stmt.setInt(5, factureId);
-
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); }
-        return false;
-    }
-
-    public boolean marquerImpayee(int factureId) {
-        String sql = "UPDATE facture SET montantPaye = 0, resteAPayer = montantTotal, " +
-                "statut = 'IMPAYEE', datePaiement = NULL WHERE idFacture = ?";
-        try (Connection conn = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, factureId);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); }
-        return false;
-    }
-
     public boolean contratHasFacture(int contratId) {
         String sql = "SELECT COUNT(*) FROM facture WHERE idContrat = ?";
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
@@ -202,10 +160,14 @@ public class FactureDAO {
     }
 
     public boolean delete(int id) {
-        String sql = "DELETE FROM facture WHERE idFacture = ?";
+        String sql = "DELETE FROM facture WHERE idFacture = ? " +
+                "AND NOT EXISTS (SELECT 1 FROM paiement WHERE idFacture = ?) " +
+                "AND NOT EXISTS (SELECT 1 FROM sanction WHERE idFacture = ?)";
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, id);
+            stmt.setInt(2, id);
+            stmt.setInt(3, id);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) { e.printStackTrace(); }
         return false;

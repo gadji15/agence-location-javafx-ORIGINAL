@@ -67,6 +67,9 @@ public class PaiementController {
         int especes = 0, mobiles = 0;
 
         for (Paiement p : paiements) {
+            if (!Paiement.STATUT_VALIDE.equals(p.getStatut())) {
+                continue;
+            }
             montantTotal += p.getMontantPaye();
 
             if ("ESPECE".equals(p.getMode())) {

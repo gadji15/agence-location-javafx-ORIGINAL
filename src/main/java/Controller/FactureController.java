@@ -23,7 +23,6 @@ public class FactureController {
     private ClientDao clientDAO;
     private VehiculeDAO vehiculeDAO;
     private PaiementDAO paiementDAO;
-    private SanctionDAO sanctionDAO;   // ✅ NOUVEAU
 
     public FactureController(FactureManagementView view) {
         this.view = view;
@@ -33,7 +32,6 @@ public class FactureController {
         this.clientDAO = new ClientDao();
         this.vehiculeDAO = new VehiculeDAO();
         this.paiementDAO = new PaiementDAO();
-        this.sanctionDAO = new SanctionDAO();   // ✅ NOUVEAU
 
         view.setCallback(new FactureManagementView.FactureCallback() {
             @Override
@@ -42,8 +40,8 @@ public class FactureController {
             }
 
             @Override
-            public void onMarquerImpayee(Facture facture) {
-                marquerImpayee(facture);
+            public void onAnnulerPaiements(Facture facture) {
+                annulerPaiements(facture);
             }
 
             @Override
@@ -101,12 +99,9 @@ public class FactureController {
 
     // ===== OUVRIR LE DIALOGUE DE PAIEMENT =====
     private void ouvrirDialoguePaiement(Facture facture) {
-        System.out.println(">>> ouvrirDialoguePaiement appelé pour facture #" +
-                (facture != null ? facture.getIdFacture() : "null"));
-
         if (facture == null) return;
 
-        if ("PAYEE".equals(facture.getStatut())) {
+        if (Facture.STATUT_PAYEE.equals(facture.getStatut())) {
             NotificationManager.showInfo("ℹ️ Information", "Cette facture est déjà payée !");
             return;
         }
@@ -115,63 +110,28 @@ public class FactureController {
             PaiementDialog dialog = new PaiementDialog(facture);
             dialog.showAndWait();
 
-            if (!dialog.isValide()) {
-                System.out.println(">>> Dialogue annulé par l'utilisateur");
-                return;
-            }
+            if (!dialog.isValide()) return;
 
             Paiement paiement = dialog.getPaiement();
-
-            // ===== DEBUG : tout afficher AVANT l'appel DAO =====
-            System.out.println(">>> === DÉBUT PAIEMENT ===");
-            System.out.println("    idFacture        = " + paiement.getIdFacture());
-            System.out.println("    mode             = " + paiement.getMode());
-            System.out.println("    montantPaye      = " + paiement.getMontantPaye());
-            System.out.println("    devise           = " + paiement.getDevise());
-            System.out.println("    datePaiement     = " + paiement.getDatePaiement());
-            System.out.println("    referenceTrans.  = " + paiement.getReferenceTransaction());
-            System.out.println("    notes            = " + paiement.getNotes());
-
-            // ===== ÉTAPE 1 : créer le paiement =====
-            boolean paiementCree = paiementDAO.create(paiement);
-            System.out.println(">>> paiementDAO.create() → " + paiementCree);
-
-            if (!paiementCree) {
-                System.err.println("❌ ÉCHEC : paiementDAO.create() a retourné false");
-                NotificationManager.showError("❌ Erreur",
-                        "Erreur lors de l'enregistrement du paiement.\n" +
-                                "👉 Regarde la console pour la vraie erreur SQL.");
+            PaiementDAO.EnregistrementResultat resultat = paiementDAO.enregistrerPaiement(paiement);
+            if (resultat != PaiementDAO.EnregistrementResultat.SUCCES) {
+                String message = switch (resultat) {
+                    case FACTURE_INTROUVABLE -> "La facture n'existe plus.";
+                    case MONTANT_INVALIDE -> "Le montant du paiement est invalide.";
+                    case DEPASSEMENT_SOLDE -> "Le paiement dépasse le solde restant de la facture.";
+                    default -> "Le paiement n'a pas pu être enregistré. Aucune modification partielle n'a été conservée.";
+                };
+                NotificationManager.showError("❌ Paiement non enregistré", message);
                 return;
             }
 
-            System.out.println(">>> Paiement créé, idPaiement = " + paiement.getIdPaiement());
-
-            // ===== ÉTAPE 2 : mettre à jour la facture =====
-            boolean factureMaj = factureDAO.ajouterPaiement(
-                    facture.getIdFacture(),
-                    paiement.getMontantPaye());
-            System.out.println(">>> factureDAO.ajouterPaiement() → " + factureMaj);
-
-            if (!factureMaj) {
-                System.err.println("❌ ÉCHEC : factureDAO.ajouterPaiement() a retourné false");
-                NotificationManager.showError("❌ Erreur",
-                        "Erreur lors de la mise à jour de la facture.\n" +
-                                "👉 Regarde la console pour la vraie erreur SQL.");
-                return;
-            }
-
-            // ===== ÉTAPE 3 : recharger la facture =====
             Facture factureUpdated = factureDAO.getById(facture.getIdFacture());
-            String statut = factureUpdated.getStatut();
-            System.out.println(">>> Nouveau statut facture = " + statut);
-
-            // ===== ÉTAPE 4 : si payée en totalité, lever les sanctions =====
-            if ("PAYEE".equals(statut)) {
-                boolean ok = sanctionDAO.marquerLeveeByFacture(facture.getIdFacture());
-                System.out.println(">>> marquerLeveeByFacture() → " + ok);
+            if (factureUpdated == null) {
+                NotificationManager.showError("❌ Erreur", "Paiement enregistré, mais la facture n'a pas pu être relue.");
+                loadFactures();
+                return;
             }
-
-            // ===== ÉTAPE 5 : succès =====
+            String statut = factureUpdated.getStatut();
             String message = "Paiement enregistré avec succès !\n" +
                     "Montant : " + FormatUtil.formatFCFA(paiement.getMontantPaye()) + "\n" +
                     "Mode : " + paiement.getMode() + "\n" +
@@ -187,22 +147,30 @@ public class FactureController {
                     ex.getClass().getSimpleName() + " : " + ex.getMessage());
         }
     }
-    private void marquerImpayee(Facture facture) {
+    private void annulerPaiements(Facture facture) {
         if (facture == null) return;
 
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Confirmation");
-        alert.setHeaderText("Marquer la facture #" + facture.getIdFacture() + " comme impayée ?");
-        alert.setContentText("Cette action réinitialisera les paiements.");
+        alert.setHeaderText("Annuler les paiements de la facture #" + facture.getIdFacture() + " ?");
+        alert.setContentText("Les paiements seront conservés dans l'historique avec le statut ANNULEE.");
 
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
-            if (factureDAO.marquerImpayee(facture.getIdFacture())) {
-                NotificationManager.showInfo("❌ Impayée",
-                        "Facture #" + facture.getIdFacture() + " marquée comme impayée.");
-                loadFactures();
-            } else {
-                NotificationManager.showError("❌ Erreur", "Erreur lors du marquage.");
+            PaiementDAO.AnnulationResultat resultat =
+                    paiementDAO.annulerPaiementsPourFacture(facture.getIdFacture());
+            switch (resultat) {
+                case SUCCES -> {
+                    NotificationManager.showInfo("Paiements annulés",
+                            "L'historique est conservé et le solde de la facture a été recalculé.");
+                    loadFactures();
+                }
+                case AUCUN_PAIEMENT_VALIDE -> NotificationManager.showInfo("Aucun paiement à annuler",
+                        "Cette facture ne contient aucun paiement validé.");
+                case FACTURE_INTROUVABLE -> NotificationManager.showError("❌ Erreur",
+                        "La facture n'existe plus.");
+                case ECHEC -> NotificationManager.showError("❌ Erreur",
+                        "Les paiements n'ont pas pu être annulés. Aucune modification partielle n'a été conservée.");
             }
         }
     }
@@ -246,7 +214,7 @@ public class FactureController {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Confirmation de suppression");
         alert.setHeaderText("Supprimer la facture #" + facture.getIdFacture() + " ?");
-        alert.setContentText("Cette action est définitive et irréversible !");
+        alert.setContentText("Une facture ayant un paiement ou une sanction liée ne peut pas être supprimée.");
 
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
@@ -255,8 +223,9 @@ public class FactureController {
                         "Facture #" + facture.getIdFacture() + " supprimée !");
                 loadFactures();
             } else {
-                NotificationManager.showError("❌ Erreur",
-                        "Erreur lors de la suppression.");
+                NotificationManager.showError("❌ Suppression refusée",
+                        "La facture est liée à un paiement ou à une sanction, ou une erreur SQL est survenue. " +
+                                "Son historique est conservé.");
             }
         }
     }
@@ -272,9 +241,14 @@ public class FactureController {
             resteAPayer += f.getResteAPayer();
 
             switch (f.getStatut()) {
-                case "PAYEE" -> payees++;
-                case "PARTIELLE" -> partielles++;
-                default -> impayees++;
+                case Facture.STATUT_PAYEE -> payees++;
+                default -> {
+                    if (f.isPartiellementPayee()) {
+                        partielles++;
+                    } else {
+                        impayees++;
+                    }
+                }
             }
         }
 

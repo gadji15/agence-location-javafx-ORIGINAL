@@ -27,8 +27,8 @@ public class ClientDao {
             stmt.setString(3, client.getEmail());
             stmt.setString(4, client.getTelephone());
             stmt.setString(5, client.getAdresse());
-            stmt.setString(9, client.getPermisConduire());
-            stmt.setBoolean(6, client.isActif());
+            stmt.setString(6, client.getPermisConduire());
+            stmt.setBoolean(7, client.isActif());
 
             int affectedRows = stmt.executeUpdate();
 
@@ -144,9 +144,9 @@ public class ClientDao {
             stmt.setString(3, client.getEmail());
             stmt.setString(4, client.getTelephone());
             stmt.setString(5, client.getAdresse());
-            stmt.setString(9, client.getPermisConduire());
-            stmt.setBoolean(6, client.isActif());
-            stmt.setInt(7, client.getIdClient());
+            stmt.setString(6, client.getPermisConduire());
+            stmt.setBoolean(7, client.isActif());
+            stmt.setInt(8, client.getIdClient());
 
             int affectedRows = stmt.executeUpdate();
             return affectedRows > 0;
@@ -176,12 +176,18 @@ public class ClientDao {
 
     // DELETE - Supprimer définitivement un client (hard delete)
     public boolean deletePermanently(int id) {
-        String sql = "DELETE FROM client WHERE idClient = ?";
+        String sql = "DELETE FROM client WHERE idClient = ? " +
+                "AND NOT EXISTS (SELECT 1 FROM reservation WHERE idClient = ?) " +
+                "AND NOT EXISTS (SELECT 1 FROM sanction WHERE idClient = ?) " +
+                "AND NOT EXISTS (SELECT 1 FROM utilisateur WHERE idClient = ?)";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, id);
+            stmt.setInt(2, id);
+            stmt.setInt(3, id);
+            stmt.setInt(4, id);
             int affectedRows = stmt.executeUpdate();
             return affectedRows > 0;
 

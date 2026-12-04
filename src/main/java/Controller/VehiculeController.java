@@ -253,6 +253,9 @@ public class VehiculeController {
             if (success) {
                 view.hideForm();
                 loadVehicules();
+            } else if (!vehicule.isActif()) {
+                view.showError("Suppression définitive refusée : ce véhicule est lié à une réservation. " +
+                        "Gardez-le inactif pour préserver l'historique.");
             } else {
                 view.showError("❌ Erreur lors de la suppression.");
             }

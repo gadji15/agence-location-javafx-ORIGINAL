@@ -117,6 +117,13 @@ public class ClientReservationController {
         System.out.println("🚗 " + vehicules.size() + " véhicules disponibles chargés");
     }
 
+    public void preparerFormulairePour(Vehicule vehicule) {
+        loadVehicules();
+        if (!view.openReservationFormFor(vehicule)) {
+            view.showFormError("Ce véhicule n'est plus disponible. Actualisez la liste et choisissez-en un autre.");
+        }
+    }
+
     // ===== NOUVELLE MÉTHODE : CHARGER LES PARKINGS =====
     private void loadParkings() {
         List<Parking> parkings = parkingDAO.getAll();
@@ -208,7 +215,7 @@ public class ClientReservationController {
 
         String statut = reservation.getStatut();
 
-        if (!"EN_ATTENTE".equals(statut) && !"ACCEPTEE".equals(statut)) {
+        if (!Reservation.STATUT_EN_ATTENTE.equals(statut) && !Reservation.STATUT_VALIDE.equals(statut)) {
             return false;
         }
 
@@ -234,12 +241,15 @@ public class ClientReservationController {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Confirmation d'annulation");
         alert.setHeaderText("Annuler la réservation #" + reservation.getIdReservation() + " ?");
-        alert.setContentText("Êtes-vous sûr de vouloir annuler cette réservation ?\n" +
-                "Cette action est irréversible.");
+        alert.setContentText("Êtes-vous sûr de vouloir annuler cette réservation ?\n"
+                + (Reservation.STATUT_VALIDE.equals(reservation.getStatut())
+                ? "Le contrat associé sera marqué comme résilié.\n"
+                : "")
+                + "Cette action est irréversible.");
 
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
-            if (reservationDAO.updateStatut(reservation.getIdReservation(), "ANNULEE")) {
+            if (reservationDAO.annulerAvecResiliationContrat(reservation.getIdReservation())) {
                 NotificationManager.notifyReservationCancelled(reservation.getIdReservation());
                 loadReservations();
                 loadVehicules();
@@ -255,10 +265,10 @@ public class ClientReservationController {
 
         for (Reservation r : reservations) {
             switch (r.getStatut()) {
-                case "EN_ATTENTE" -> enAttente++;
-                case "ACCEPTEE" -> acceptees++;
-                case "REFUSEE" -> refusees++;
-                case "ANNULEE" -> annulees++;
+                case Reservation.STATUT_EN_ATTENTE -> enAttente++;
+                case Reservation.STATUT_VALIDE -> acceptees++;
+                case Reservation.STATUT_REFUSEE -> refusees++;
+                case Reservation.STATUT_ANNULEE -> annulees++;
             }
         }
 

@@ -27,6 +27,7 @@ public class PaiementManagementView {
     private TableColumn<Paiement, String> colId;
     private TableColumn<Paiement, String> colFacture;
     private TableColumn<Paiement, String> colMode;
+    private TableColumn<Paiement, String> colStatut;
     private TableColumn<Paiement, String> colMontant;
     private TableColumn<Paiement, String> colDevise;
     private TableColumn<Paiement, String> colDate;
@@ -150,6 +151,13 @@ public class PaiementManagementView {
         });
         colMode.setPrefWidth(140);
 
+        colStatut = new TableColumn<>("Statut");
+        colStatut.setCellValueFactory(data -> new SimpleStringProperty(
+                Paiement.STATUT_ANNULEE.equals(data.getValue().getStatut()) ? "ANNULEE" :
+                        Paiement.STATUT_EN_ATTENTE.equals(data.getValue().getStatut()) ? "EN ATTENTE" : "VALIDÉ"
+        ));
+        colStatut.setPrefWidth(100);
+
         colMontant = new TableColumn<>("Montant");
         colMontant.setCellValueFactory(data -> new SimpleStringProperty(
                 FormatUtil.formatFCFA(data.getValue().getMontantPaye())
@@ -181,7 +189,8 @@ public class PaiementManagementView {
         ));
         colNotes.setPrefWidth(200);
 
-        paiementTable.getColumns().addAll(colId, colFacture, colMode, colMontant, colDevise, colDate, colReference, colNotes);
+        paiementTable.getColumns().addAll(
+                colId, colFacture, colMode, colStatut, colMontant, colDevise, colDate, colReference, colNotes);
     }
 
     public void refreshTable(List<Paiement> paiements) {

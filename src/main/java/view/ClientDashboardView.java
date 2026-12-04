@@ -11,6 +11,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import model.*;
+import utils.FormatUtil;
 import utils.SessionManager;
 
 import java.time.format.DateTimeFormatter;
@@ -76,7 +77,7 @@ public class ClientDashboardView {
     // Labels des statistiques
     private Label totalReservationsLabel;
     private Label enAttenteLabel;
-    private Label accepteesLabel;
+    private Label valideesLabel;
     private Label totalContratsLabel;
     private Label totalFacturesLabel;
     private Label totalSanctionsLabel;
@@ -85,6 +86,7 @@ public class ClientDashboardView {
     private TableView<Reservation> reservationTable;
     private TableView<Contrat> contratTable;
     private TableView<Facture> factureTable;
+    private TableView<DossierSuivi> dossierSuiviTable;
 
     // Formatteur de date
     private DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -345,20 +347,183 @@ public class ClientDashboardView {
         Label infoLabel = new Label("📌 Voici un résumé de vos activités : réservations, contrats et factures.");
         infoLabel.setStyle("-fx-font-size: 13; -fx-text-fill: #7f8c8d; -fx-wrap-text: true;");
 
-        HBox statsGrid = createStatsGrid();
+        GridPane statsGrid = createStatsGrid();
+        VBox dossierSuivi = createDossierSuiviTable();
         VBox recentReservations = createRecentReservationsTable();
         VBox recentContrats = createRecentContratsTable();
         VBox recentFactures = createRecentFacturesTable();
 
-        homeContent.getChildren().addAll(welcomeLabel, infoLabel, statsGrid, recentReservations, recentContrats, recentFactures);
+        homeContent.getChildren().addAll(
+                welcomeLabel, infoLabel, statsGrid, dossierSuivi,
+                recentReservations, recentContrats, recentFactures
+        );
         return homeContent;
     }
 
-    private HBox createStatsGrid() {
-        HBox grid = new HBox();
-        grid.setSpacing(15);
+    private VBox createDossierSuiviTable() {
+        VBox container = new VBox(8);
+        Label title = new Label("🧭 Suivi de mes dossiers");
+        title.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+
+        Label stages = new Label("Parcours : Réservation → Contrat → Facture → Paiement");
+        stages.setStyle("-fx-text-fill: #7f8c8d;");
+
+        dossierSuiviTable = new TableView<>();
+        dossierSuiviTable.setPrefHeight(220);
+        dossierSuiviTable.setMinWidth(0);
+        dossierSuiviTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        dossierSuiviTable.getStyleClass().add("table-view");
+        dossierSuiviTable.setPlaceholder(new Label("Aucun dossier pour le moment."));
+
+        TableColumn<DossierSuivi, String> colDossier = new TableColumn<>("Dossier");
+        colDossier.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty("#" + data.getValue().reservation.getIdReservation()));
+        colDossier.setPrefWidth(50);
+
+        TableColumn<DossierSuivi, String> colVehicule = new TableColumn<>("Véhicule");
+        colVehicule.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(getVehiculeName(data.getValue().reservation.getIdVehicule())));
+        colVehicule.setPrefWidth(100);
+
+        TableColumn<DossierSuivi, String> colEtape = new TableColumn<>("Étape actuelle");
+        colEtape.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(data.getValue().etape));
+        colEtape.setPrefWidth(145);
+
+        TableColumn<DossierSuivi, String> colProchaineAction = new TableColumn<>("Prochaine action");
+        colProchaineAction.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(data.getValue().prochaineAction));
+        colProchaineAction.setPrefWidth(205);
+
+        TableColumn<DossierSuivi, Void> colAction = new TableColumn<>("Action");
+        colAction.setPrefWidth(70);
+        colAction.setCellFactory(param -> new TableCell<DossierSuivi, Void>() {
+            private final Button actionButton = new Button("Voir");
+
+            {
+                actionButton.getStyleClass().add("action-button");
+                actionButton.setOnAction(event -> {
+                    DossierSuivi dossier = getTableView().getItems().get(getIndex());
+                    switch (dossier.page) {
+                        case RESERVATIONS -> showReservations();
+                        case VEHICULES -> showVehicules();
+                        case CONTRATS -> showContrats();
+                        case FACTURES -> showFactures();
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty ? null : actionButton);
+            }
+        });
+
+        dossierSuiviTable.getColumns().addAll(
+                colDossier, colVehicule, colEtape, colProchaineAction, colAction
+        );
+        loadDossierSuivi();
+        container.getChildren().addAll(title, stages, dossierSuiviTable);
+        return container;
+    }
+
+    private void loadDossierSuivi() {
+        if (dossierSuiviTable == null) return;
+
+        List<DossierSuivi> dossiers = new java.util.ArrayList<>();
+        for (Reservation reservation : reservationDAO.getByClient(clientId)) {
+            Contrat contrat = contratDAO.getByReservation(reservation.getIdReservation());
+            Facture facture = contrat != null ? factureDAO.getByContrat(contrat.getIdContrat()) : null;
+            dossiers.add(createDossierSuivi(reservation, contrat, facture));
+        }
+        dossierSuiviTable.getItems().setAll(dossiers);
+    }
+
+    private DossierSuivi createDossierSuivi(Reservation reservation, Contrat contrat, Facture facture) {
+        String etape;
+        String prochaineAction;
+        DossierPage page;
+
+        switch (reservation.getStatut()) {
+            case Reservation.STATUT_EN_ATTENTE -> {
+                etape = "Réservation en attente";
+                prochaineAction = "L’agence doit valider votre demande.";
+                page = DossierPage.RESERVATIONS;
+            }
+            case Reservation.STATUT_REFUSEE -> {
+                etape = "Réservation refusée";
+                prochaineAction = "Choisir un autre véhicule.";
+                page = DossierPage.VEHICULES;
+            }
+            case Reservation.STATUT_ANNULEE -> {
+                etape = "Réservation annulée";
+                prochaineAction = "Nouvelle réservation possible.";
+                page = DossierPage.RESERVATIONS;
+            }
+            default -> {
+                if (contrat == null) {
+                    etape = "Réservation acceptée";
+                    prochaineAction = "Contrat en préparation.";
+                    page = DossierPage.CONTRATS;
+                } else if (Contrat.STATUT_EN_COURS.equals(contrat.getStatut())) {
+                    etape = "Contrat actif";
+                    prochaineAction = "Préparer le retour du véhicule.";
+                    page = DossierPage.CONTRATS;
+                } else if (facture == null) {
+                    etape = "Contrat clôturé";
+                    prochaineAction = "Facture en attente de création.";
+                    page = DossierPage.FACTURES;
+                } else if (!Facture.STATUT_PAYEE.equals(facture.getStatut())) {
+                    double solde = facture.getResteAPayer();
+                    if (solde <= 0) {
+                        solde = Math.max(0, facture.getMontantTotal() - facture.getMontantPaye());
+                    }
+                    etape = "Facture à régler";
+                    prochaineAction = "À payer : " + FormatUtil.formatFCFA(solde) + ". Voir l'agence.";
+                    page = DossierPage.FACTURES;
+                } else {
+                    etape = "Dossier terminé";
+                    prochaineAction = "Dossier réglé. Aucune action requise.";
+                    page = DossierPage.FACTURES;
+                }
+            }
+        }
+
+        return new DossierSuivi(reservation, etape, prochaineAction, page);
+    }
+
+    private enum DossierPage {
+        RESERVATIONS, VEHICULES, CONTRATS, FACTURES
+    }
+
+    private static class DossierSuivi {
+        private final Reservation reservation;
+        private final String etape;
+        private final String prochaineAction;
+        private final DossierPage page;
+
+        private DossierSuivi(Reservation reservation, String etape, String prochaineAction, DossierPage page) {
+            this.reservation = reservation;
+            this.etape = etape;
+            this.prochaineAction = prochaineAction;
+            this.page = page;
+        }
+    }
+
+    private GridPane createStatsGrid() {
+        GridPane grid = new GridPane();
+        grid.setHgap(15);
+        grid.setVgap(12);
         grid.setAlignment(Pos.CENTER);
         grid.setPadding(new Insets(5, 0, 10, 0));
+        for (int i = 0; i < 3; i++) {
+            ColumnConstraints column = new ColumnConstraints();
+            column.setPercentWidth(100.0 / 3);
+            column.setHgrow(Priority.ALWAYS);
+            column.setMinWidth(0);
+            grid.getColumnConstraints().add(column);
+        }
 
         List<Reservation> reservations = reservationDAO.getByClient(clientId);
         List<Contrat> contrats = getClientContrats();
@@ -366,15 +531,15 @@ public class ClientDashboardView {
         List<Sanction> sanctions = sanctionDAO.getByClient(clientId);
 
         int totalRes = reservations.size();
-        int enAttente = 0, acceptees = 0;
+        int enAttente = 0, validees = 0;
         for (Reservation r : reservations) {
-            if ("EN_ATTENTE".equals(r.getStatut())) enAttente++;
-            if ("ACCEPTEE".equals(r.getStatut())) acceptees++;
+            if (Reservation.STATUT_EN_ATTENTE.equals(r.getStatut())) enAttente++;
+            if (Reservation.STATUT_VALIDE.equals(r.getStatut())) validees++;
         }
 
         totalReservationsLabel = createStatCard(grid, "📅", String.valueOf(totalRes), "Mes réservations", "blue");
         enAttenteLabel = createStatCard(grid, "⏳", String.valueOf(enAttente), "En attente", "orange");
-        accepteesLabel = createStatCard(grid, "✅", String.valueOf(acceptees), "Acceptées", "green");
+        valideesLabel = createStatCard(grid, "✅", String.valueOf(validees), "Validées", "green");
         totalContratsLabel = createStatCard(grid, "📄", String.valueOf(contrats.size()), "Mes contrats", "purple");
         totalFacturesLabel = createStatCard(grid, "💰", String.valueOf(factures.size()), "Mes factures", "red");
         totalSanctionsLabel = createStatCard(grid, "⚖️", String.valueOf(sanctions.size()), "Sanctions", "gray");
@@ -382,13 +547,14 @@ public class ClientDashboardView {
         return grid;
     }
 
-    private Label createStatCard(HBox grid, String icon, String number, String label, String colorClass) {
+    private Label createStatCard(GridPane grid, String icon, String number, String label, String colorClass) {
         VBox card = new VBox();
         card.setAlignment(Pos.CENTER);
         card.setSpacing(2);
         card.setPadding(new Insets(12, 15, 12, 15));
         card.setMinWidth(120);
         card.setPrefHeight(75);
+        card.setMaxWidth(Double.MAX_VALUE);
         card.setStyle("-fx-background-color: white; -fx-background-radius: 8; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 6, 0, 0, 2); -fx-border-color: " + getColorForClass(colorClass) + "; -fx-border-width: 0 0 3 0; -fx-border-style: solid;");
 
         Label iconLabel = new Label(icon);
@@ -401,7 +567,9 @@ public class ClientDashboardView {
         labelLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #7f8c8d;");
 
         card.getChildren().addAll(iconLabel, numberLabel, labelLabel);
-        grid.getChildren().add(card);
+        int index = grid.getChildren().size();
+        GridPane.setHgrow(card, Priority.ALWAYS);
+        grid.add(card, index % 3, index / 3);
 
         return numberLabel;
     }
@@ -452,10 +620,10 @@ public class ClientDashboardView {
         colStatut.setCellValueFactory(data -> {
             String statut = data.getValue().getStatut();
             String emoji = switch (statut) {
-                case "EN_ATTENTE" -> "⏳";
-                case "ACCEPTEE" -> "✅";
-                case "REFUSEE" -> "❌";
-                case "ANNULEE" -> "🚫";
+                case Reservation.STATUT_EN_ATTENTE -> "⏳";
+                case Reservation.STATUT_VALIDE -> "✅";
+                case Reservation.STATUT_REFUSEE -> "❌";
+                case Reservation.STATUT_ANNULEE -> "🚫";
                 default -> "⚪";
             };
             return new javafx.beans.property.SimpleStringProperty(emoji + " " + statut);
@@ -515,7 +683,12 @@ public class ClientDashboardView {
 
         TableColumn<Contrat, String> colStatut = new TableColumn<>("Statut");
         colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().isActif() ? "✅ Actif" : "📦 Clôturé";
+            String statut = switch (data.getValue().getStatut()) {
+                case Contrat.STATUT_EN_COURS -> "⏳ En cours";
+                case Contrat.STATUT_TERMINE -> "📦 Terminé";
+                case Contrat.STATUT_RESILIE -> "🚫 Résilié";
+                default -> data.getValue().getStatut();
+            };
             return new javafx.beans.property.SimpleStringProperty(statut);
         });
         colStatut.setPrefWidth(100);
@@ -568,18 +741,26 @@ public class ClientDashboardView {
         colDate.setPrefWidth(120);
 
         TableColumn<Facture, String> colMontant = new TableColumn<>("Montant");
-        colMontant.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(String.format("%.2f €", data.getValue().getMontantTotal())));
+        colMontant.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(FormatUtil.formatFCFA(data.getValue().getMontantTotal())));
         colMontant.setPrefWidth(100);
 
         TableColumn<Facture, String> colStatut = new TableColumn<>("Statut");
         colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().getStatut();
-            String emoji = "PAYEE".equals(statut) ? "✅ PAYÉE" : "❌ IMPAYÉE";
+            Facture facture = data.getValue();
+            String emoji = Facture.STATUT_PAYEE.equals(facture.getStatut())
+                    ? "✅ PAYÉE"
+                    : facture.isPartiellementPayee() ? "🟠 PARTIELLE" : "❌ NON PAYÉE";
             return new javafx.beans.property.SimpleStringProperty(emoji);
         });
         colStatut.setPrefWidth(100);
 
-        factureTable.getColumns().addAll(colId, colContrat, colDate, colMontant, colStatut);
+        TableColumn<Facture, String> colSolde = new TableColumn<>("Reste à payer");
+        colSolde.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(FormatUtil.formatFCFA(data.getValue().getResteAPayer())));
+        colSolde.setPrefWidth(120);
+
+        factureTable.getColumns().addAll(colId, colContrat, colDate, colMontant, colSolde, colStatut);
 
         loadRecentFactures();
 
@@ -633,18 +814,19 @@ public class ClientDashboardView {
     public void refreshHomeStats() {
         if (totalReservationsLabel != null) {
             List<Reservation> reservations = reservationDAO.getByClient(clientId);
-            int enAttente = 0, acceptees = 0;
+            int enAttente = 0, validees = 0;
             for (Reservation r : reservations) {
-                if ("EN_ATTENTE".equals(r.getStatut())) enAttente++;
-                if ("ACCEPTEE".equals(r.getStatut())) acceptees++;
+                if (Reservation.STATUT_EN_ATTENTE.equals(r.getStatut())) enAttente++;
+                if (Reservation.STATUT_VALIDE.equals(r.getStatut())) validees++;
             }
             totalReservationsLabel.setText(String.valueOf(reservations.size()));
             enAttenteLabel.setText(String.valueOf(enAttente));
-            accepteesLabel.setText(String.valueOf(acceptees));
+            valideesLabel.setText(String.valueOf(validees));
             totalContratsLabel.setText(String.valueOf(getClientContrats().size()));
             totalFacturesLabel.setText(String.valueOf(getClientFactures().size()));
             totalSanctionsLabel.setText(String.valueOf(sanctionDAO.getByClient(clientId).size()));
 
+            loadDossierSuivi();
             loadRecentReservations();
             loadRecentContrats();
             loadRecentFactures();
@@ -667,10 +849,18 @@ public class ClientDashboardView {
         if (cachedVehiculeContent == null) {
             System.out.println("🔄 Création de la vue Véhicules");
             clientVehiculeView = new ClientVehiculeView();
-            clientVehiculeController = new ClientVehiculeController(clientVehiculeView);
+            clientVehiculeController = new ClientVehiculeController(
+                    clientVehiculeView,
+                    this::ouvrirReservationPour
+            );
             cachedVehiculeContent = clientVehiculeView.getRoot();
         }
         return cachedVehiculeContent;
+    }
+
+    private void ouvrirReservationPour(Vehicule vehicule) {
+        showReservations();
+        clientReservationController.preparerFormulairePour(vehicule);
     }
 
     private VBox getContratContent() {
@@ -728,6 +918,7 @@ public class ClientDashboardView {
         pageTitleLabel.setText("📅 Mes Réservations");
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getReservationContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showVehicules() {

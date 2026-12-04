@@ -108,8 +108,8 @@ public class NotificationManager {
      * Affiche une notification de réservation créée
      */
     public static void notifyReservationCreated(int reservationId) {
-        showSuccess("✅ Réservation créée",
-                "Votre réservation N°" + reservationId + " a été créée avec succès !");
+        showSuccess("✅ Demande enregistrée",
+                "Votre demande N°" + reservationId + " est en attente de validation par l'agence.");
     }
 
     /**

@@ -14,7 +14,7 @@ public class ContratDAO {
 
     public boolean create(Contrat contrat) {
         String sql = "INSERT INTO contratlocation (idReservation, dateSignature, dateDebutEffective, " +
-                "dateFinEffective, etatRetour, kilometrageFinal, montantTotal, montantProvisoire, actif, " +
+                "dateFinEffective, etatRetour, kilometrageFinal, montantTotal, montantProvisoire, statut, " +
                 "nombreJours, prixJournalier, sousTotal, fraisRetourDiffere, fraisCarburant, " +
                 "fraisRetard, fraisDegradation, remise) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -30,7 +30,7 @@ public class ContratDAO {
             stmt.setInt(6, contrat.getKilometrageFinal());
             stmt.setDouble(7, contrat.getMontantTotal());
             stmt.setDouble(8, contrat.getMontantProvisoire());  // ← NOUVEAU
-            stmt.setBoolean(9, contrat.isActif());
+            stmt.setString(9, contrat.getStatut());
             stmt.setInt(10, contrat.getNombreJours());
             stmt.setDouble(11, contrat.getPrixJournalier());
             stmt.setDouble(12, contrat.getSousTotal());
@@ -113,13 +113,15 @@ public class ContratDAO {
         return contrats;
     }
 
-    public List<Contrat> getActiveContrats() {
+    public List<Contrat> getByStatut(String statut) {
         List<Contrat> contrats = new ArrayList<>();
-        String sql = "SELECT * FROM contratlocation WHERE actif = TRUE ORDER BY dateSignature DESC";
+        String sql = "SELECT * FROM contratlocation WHERE statut = ? ORDER BY dateSignature DESC";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, statut);
+            ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
                 contrats.add(mapResultSetToContrat(rs));
@@ -129,6 +131,10 @@ public class ContratDAO {
             e.printStackTrace();
         }
         return contrats;
+    }
+
+    public List<Contrat> getContratsEnCours() {
+        return getByStatut(Contrat.STATUT_EN_COURS);
     }
 
     public List<Contrat> search(String keyword) {
@@ -165,7 +171,7 @@ public class ContratDAO {
     public boolean update(Contrat contrat) {
         String sql = "UPDATE contratlocation SET idReservation = ?, dateSignature = ?, " +
                 "dateDebutEffective = ?, dateFinEffective = ?, etatRetour = ?, " +
-                "kilometrageFinal = ?, montantTotal = ?, montantProvisoire = ?, actif = ?, " +
+                "kilometrageFinal = ?, montantTotal = ?, montantProvisoire = ?, statut = ?, " +
                 "nombreJours = ?, prixJournalier = ?, sousTotal = ?, " +
                 "fraisRetourDiffere = ?, fraisCarburant = ?, fraisRetard = ?, " +
                 "fraisDegradation = ?, remise = ? WHERE idContrat = ?";
@@ -181,7 +187,7 @@ public class ContratDAO {
             stmt.setInt(6, contrat.getKilometrageFinal());
             stmt.setDouble(7, contrat.getMontantTotal());
             stmt.setDouble(8, contrat.getMontantProvisoire());  // ← NOUVEAU
-            stmt.setBoolean(9, contrat.isActif());
+            stmt.setString(9, contrat.getStatut());
             stmt.setInt(10, contrat.getNombreJours());
             stmt.setDouble(11, contrat.getPrixJournalier());
             stmt.setDouble(12, contrat.getSousTotal());
@@ -202,15 +208,17 @@ public class ContratDAO {
     }
 
     public boolean cloturer(int contratId, String etatRetour, int kilometrageFinal) {
-        String sql = "UPDATE contratlocation SET etatRetour = ?, kilometrageFinal = ?, actif = FALSE " +
-                "WHERE idContrat = ?";
+        String sql = "UPDATE contratlocation SET etatRetour = ?, kilometrageFinal = ?, statut = ? " +
+                "WHERE idContrat = ? AND statut = ?";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, etatRetour);
             stmt.setInt(2, kilometrageFinal);
-            stmt.setInt(3, contratId);
+            stmt.setString(3, Contrat.STATUT_TERMINE);
+            stmt.setInt(4, contratId);
+            stmt.setString(5, Contrat.STATUT_EN_COURS);
 
             int affectedRows = stmt.executeUpdate();
             return affectedRows > 0;
@@ -258,12 +266,16 @@ public class ContratDAO {
     }
 
     public boolean delete(int id) {
-        String sql = "DELETE FROM contratlocation WHERE idContrat = ?";
+        String sql = "DELETE FROM contratlocation WHERE idContrat = ? AND statut = 'RESILIE' " +
+                "AND NOT EXISTS (SELECT 1 FROM facture WHERE idContrat = ?) " +
+                "AND NOT EXISTS (SELECT 1 FROM sanction WHERE idContrat = ?)";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, id);
+            stmt.setInt(2, id);
+            stmt.setInt(3, id);
             int affectedRows = stmt.executeUpdate();
             return affectedRows > 0;
 
@@ -292,12 +304,14 @@ public class ContratDAO {
         return 0;
     }
 
-    public int countActive() {
-        String sql = "SELECT COUNT(*) FROM contratlocation WHERE actif = TRUE";
+    public int countByStatut(String statut) {
+        String sql = "SELECT COUNT(*) FROM contratlocation WHERE statut = ?";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, statut);
+            ResultSet rs = stmt.executeQuery();
 
             if (rs.next()) {
                 return rs.getInt(1);
@@ -307,6 +321,10 @@ public class ContratDAO {
             e.printStackTrace();
         }
         return 0;
+    }
+
+    public int countEnCours() {
+        return countByStatut(Contrat.STATUT_EN_COURS);
     }
 
     public boolean reservationHasContrat(int reservationId) {
@@ -353,7 +371,7 @@ public class ContratDAO {
         contrat.setKilometrageFinal(rs.getInt("kilometrageFinal"));
         contrat.setMontantTotal(rs.getDouble("montantTotal"));
         contrat.setMontantProvisoire(rs.getDouble("montantProvisoire"));  // ← NOUVEAU
-        contrat.setActif(rs.getBoolean("actif"));
+        contrat.setStatut(rs.getString("statut"));
 
         contrat.setNombreJours(rs.getInt("nombreJours"));
         contrat.setPrixJournalier(rs.getDouble("prixJournalier"));

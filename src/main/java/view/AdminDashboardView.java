@@ -11,10 +11,13 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import model.Client;
+import model.Contrat;
+import model.Facture;
 import model.Reservation;
 import model.Vehicule;
 import utils.SessionManager;
 
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -84,6 +87,7 @@ public class AdminDashboardView {
     private VehiculeDAO vehiculeDAO;
     private SanctionDAO sanctionDAO;
     private FactureDAO factureDAO;
+    private ContratDAO contratDAO;
 
     // ===== LABELS STATS =====
     private Label demandesTotalesLabel;
@@ -94,6 +98,9 @@ public class AdminDashboardView {
 
     // ===== TABLEAU =====
     private TableView<Reservation> reservationTable;
+    private Label pendingReservationsAction;
+    private Label contractsToCloseAction;
+    private Label unpaidInvoicesAction;
 
     private DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
@@ -105,6 +112,7 @@ public class AdminDashboardView {
         this.vehiculeDAO = new VehiculeDAO();
         this.sanctionDAO = new SanctionDAO();
         this.factureDAO = new FactureDAO();
+        this.contratDAO = new ContratDAO();
 
         initUI();
     }
@@ -373,27 +381,100 @@ public class AdminDashboardView {
         Label title = new Label("📊 Vue d'ensemble");
         title.setStyle("-fx-font-size: 16; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
-        HBox statsGrid = createStatsGrid();
+        GridPane statsGrid = createStatsGrid();
+        VBox workflowActions = createWorkflowActions();
         VBox recentTable = createRecentTable();
 
-        homeContent.getChildren().addAll(title, statsGrid, recentTable);
+        homeContent.getChildren().addAll(title, statsGrid, workflowActions, recentTable);
         return homeContent;
     }
 
-    private HBox createStatsGrid() {
-        HBox grid = new HBox();
+    private VBox createWorkflowActions() {
+        VBox container = new VBox(8);
+        container.setPadding(new Insets(14));
+        container.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+
+        Label title = new Label("➡️ Prochaines actions");
+        title.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+
+        pendingReservationsAction = new Label();
+        pendingReservationsAction.getStyleClass().add("workflow-action-label");
+        contractsToCloseAction = new Label();
+        contractsToCloseAction.getStyleClass().add("workflow-action-label");
+        unpaidInvoicesAction = new Label();
+        unpaidInvoicesAction.getStyleClass().add("workflow-action-label");
+
+        Button reservationsButton = new Button("Ouvrir les réservations");
+        reservationsButton.getStyleClass().add("action-button");
+        reservationsButton.setPrefWidth(185);
+        reservationsButton.setOnAction(e -> showReservations());
+        Button contractsButton = new Button("Ouvrir les contrats");
+        contractsButton.getStyleClass().add("action-button");
+        contractsButton.setPrefWidth(185);
+        contractsButton.setOnAction(e -> showContrats());
+        Button invoicesButton = new Button("Ouvrir les factures");
+        invoicesButton.getStyleClass().add("action-button");
+        invoicesButton.setPrefWidth(185);
+        invoicesButton.setOnAction(e -> showFactures());
+
+        container.getChildren().addAll(
+                title,
+                createWorkflowActionRow(pendingReservationsAction, reservationsButton),
+                createWorkflowActionRow(contractsToCloseAction, contractsButton),
+                createWorkflowActionRow(unpaidInvoicesAction, invoicesButton)
+        );
+        refreshWorkflowActions();
+        return container;
+    }
+
+    private HBox createWorkflowActionRow(Label description, Button button) {
+        HBox row = new HBox(10, description, button);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setMaxWidth(Double.MAX_VALUE);
+        description.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(description, Priority.ALWAYS);
+        return row;
+    }
+
+    private void refreshWorkflowActions() {
+        if (pendingReservationsAction == null) return;
+
+        int pendingReservations = reservationDAO.getByStatut("EN_ATTENTE").size();
+        long contractsToClose = contratDAO.getContratsEnCours().stream()
+                .filter(contrat -> contrat.getDateFinEffective() != null
+                        && !contrat.getDateFinEffective().toLocalDate().isAfter(LocalDate.now()))
+                .count();
+        long unpaidInvoices = factureDAO.getAll().stream()
+                .filter(facture -> facture.getResteAPayer() > 0)
+                .count();
+
+        pendingReservationsAction.setText("Réservations à valider : " + pendingReservations);
+        contractsToCloseAction.setText("Contrats à clôturer (échéance atteinte) : " + contractsToClose);
+        unpaidInvoicesAction.setText("Factures avec un solde à encaisser : " + unpaidInvoices);
+    }
+
+    private GridPane createStatsGrid() {
+        GridPane grid = new GridPane();
         grid.getStyleClass().add("stats-grid");
-        grid.setSpacing(15);
+        grid.setHgap(15);
+        grid.setVgap(15);
         grid.setAlignment(Pos.CENTER);
+        for (int i = 0; i < 3; i++) {
+            ColumnConstraints column = new ColumnConstraints();
+            column.setPercentWidth(100.0 / 3);
+            column.setHgrow(Priority.ALWAYS);
+            column.setMinWidth(0);
+            grid.getColumnConstraints().add(column);
+        }
 
         int totalReservations = reservationDAO.count();
         int enAttente = reservationDAO.countByStatut("EN_ATTENTE");
-        int acceptees = reservationDAO.countByStatut("ACCEPTEE");
+        int validees = reservationDAO.countByStatut(Reservation.STATUT_VALIDE);
         int refusees = reservationDAO.countByStatut("REFUSEE");
         int vehiculesDispo = vehiculeDAO.countAvailable();
 
         demandesTotalesLabel = createStatCard(grid, "📋", String.valueOf(totalReservations), "Demandes totales", "blue");
-        demandesTraiteesLabel = createStatCard(grid, "✅", String.valueOf(acceptees), "Demandes traitées", "green");
+        demandesTraiteesLabel = createStatCard(grid, "✅", String.valueOf(validees), "Demandes traitées", "green");
         demandesEnAttenteLabel = createStatCard(grid, "⏳", String.valueOf(enAttente), "En attente", "orange");
         demandesRejeteesLabel = createStatCard(grid, "❌", String.valueOf(refusees), "Rejetées", "red");
         vehiculesDisponiblesLabel = createStatCard(grid, "🚗", String.valueOf(vehiculesDispo), "Véhicules disponibles", "purple");
@@ -401,11 +482,12 @@ public class AdminDashboardView {
         return grid;
     }
 
-    private Label createStatCard(HBox grid, String icon, String number, String label, String colorClass) {
+    private Label createStatCard(GridPane grid, String icon, String number, String label, String colorClass) {
         VBox card = new VBox();
         card.getStyleClass().addAll("stat-card", colorClass);
         card.setAlignment(Pos.CENTER);
         card.setSpacing(2);
+        card.setMaxWidth(Double.MAX_VALUE);
 
         Label iconLabel = new Label(icon);
         iconLabel.getStyleClass().add("stat-icon");
@@ -417,7 +499,9 @@ public class AdminDashboardView {
         labelLabel.getStyleClass().add("stat-label");
 
         card.getChildren().addAll(iconLabel, numberLabel, labelLabel);
-        grid.getChildren().add(card);
+        int index = grid.getChildren().size();
+        GridPane.setHgrow(card, Priority.ALWAYS);
+        grid.add(card, index % 3, index / 3);
 
         return numberLabel;
     }
@@ -465,7 +549,7 @@ public class AdminDashboardView {
             String statut = data.getValue().getStatut();
             String emoji = switch (statut) {
                 case "EN_ATTENTE" -> "⏳";
-                case "ACCEPTEE" -> "✅";
+                case Reservation.STATUT_VALIDE -> "✅";
                 case "REFUSEE" -> "❌";
                 case "ANNULEE" -> "🚫";
                 default -> "⚪";
@@ -496,7 +580,7 @@ public class AdminDashboardView {
             demandesTotalesLabel.setText(String.valueOf(reservationDAO.count()));
         }
         if (demandesTraiteesLabel != null) {
-            demandesTraiteesLabel.setText(String.valueOf(reservationDAO.countByStatut("ACCEPTEE")));
+            demandesTraiteesLabel.setText(String.valueOf(reservationDAO.countByStatut(Reservation.STATUT_VALIDE)));
         }
         if (demandesEnAttenteLabel != null) {
             demandesEnAttenteLabel.setText(String.valueOf(reservationDAO.countByStatut("EN_ATTENTE")));
@@ -510,6 +594,7 @@ public class AdminDashboardView {
         if (reservationTable != null) {
             loadRecentReservations();
         }
+        refreshWorkflowActions();
     }
 
     // ===== CRÉATION DES CONTENUS =====

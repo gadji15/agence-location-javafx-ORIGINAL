@@ -142,7 +142,7 @@ public class ClientFactureController {
             Contrat contrat = contratDAO.getByReservation(r.getIdReservation());
             if (contrat != null) {
                 Facture facture = factureDAO.getByContrat(contrat.getIdContrat());
-                if (facture != null && facture.getStatut().equals(statut)) {
+                if (facture != null && matchesStatut(facture, statut)) {
                     factures.add(facture);
                 }
             }
@@ -152,12 +152,19 @@ public class ClientFactureController {
         updateStats(factures);
     }
 
+    private boolean matchesStatut(Facture facture, String statut) {
+        if ("PARTIELLE".equals(statut)) {
+            return facture.isPartiellementPayee();
+        }
+        return statut.equals(facture.getStatut());
+    }
+
     private void updateStats(List<Facture> factures) {
         int total = factures.size();
         int payees = 0, impayees = 0;
 
         for (Facture f : factures) {
-            if ("PAYEE".equals(f.getStatut())) {
+            if (Facture.STATUT_PAYEE.equals(f.getStatut())) {
                 payees++;
             } else {
                 impayees++;

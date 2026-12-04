@@ -42,7 +42,13 @@ public class PDFGenerator {
         Map<String, String> values = commonValues(contrat, client, vehicule);
         values.put("contratId", Integer.toString(contrat.getIdContrat()));
         values.put("dateSignature", formatDate(contrat.getDateSignature()));
-        values.put("statut", contrat.isActif() ? "ACTIF" : "CLÔTURÉ");
+        String statutLibelle = switch (contrat.getStatut()) {
+            case Contrat.STATUT_EN_COURS -> "EN COURS";
+            case Contrat.STATUT_TERMINE -> "TERMINÉ";
+            case Contrat.STATUT_RESILIE -> "RÉSILIÉ";
+            default -> contrat.getStatut();
+        };
+        values.put("statut", statutLibelle);
         values.put("montantTotal", formatCurrency(contrat.getMontantTotal()));
 
         return generate("contrat_template.html", "contrat_" + contrat.getIdContrat() + ".pdf", values);

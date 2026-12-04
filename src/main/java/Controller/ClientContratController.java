@@ -105,22 +105,17 @@ public class ClientContratController {
         String statut = view.getStatutFilterComboBox().getValue();
         List<Contrat> contrats = new ArrayList<>();
 
-        if (statut == null || "Tous".equals(statut)) {
-            loadContrats();
-            return;
-        }
-
-        // Récupérer toutes les réservations du client
         List<Reservation> reservations = reservationDAO.getByClient(clientId);
-
-        for (Reservation r : reservations) {
-            Contrat contrat = contratDAO.getByReservation(r.getIdReservation());
-            if (contrat != null) {
-                if ("Actifs".equals(statut) && contrat.isActif()) {
-                    contrats.add(contrat);
-                } else if ("Clôturés".equals(statut) && !contrat.isActif()) {
-                    contrats.add(contrat);
-                }
+        for (Reservation reservation : reservations) {
+            Contrat contrat = contratDAO.getByReservation(reservation.getIdReservation());
+            String statutModele = switch (statut == null ? "Tous" : statut) {
+                case "En cours" -> Contrat.STATUT_EN_COURS;
+                case "Terminés" -> Contrat.STATUT_TERMINE;
+                case "Résiliés" -> Contrat.STATUT_RESILIE;
+                default -> null;
+            };
+            if (contrat != null && (statutModele == null || statutModele.equals(contrat.getStatut()))) {
+                contrats.add(contrat);
             }
         }
 
@@ -130,16 +125,16 @@ public class ClientContratController {
 
     private void updateStats(List<Contrat> contrats) {
         int total = contrats.size();
-        int actifs = 0, clotures = 0;
+        int enCours = 0, termines = 0, resilies = 0;
 
         for (Contrat c : contrats) {
-            if (c.isActif()) {
-                actifs++;
-            } else {
-                clotures++;
+            switch (c.getStatut()) {
+                case Contrat.STATUT_EN_COURS -> enCours++;
+                case Contrat.STATUT_TERMINE -> termines++;
+                case Contrat.STATUT_RESILIE -> resilies++;
             }
         }
 
-        view.updateStats(total, actifs, clotures);
+        view.updateStats(total, enCours, termines, resilies);
     }
 }

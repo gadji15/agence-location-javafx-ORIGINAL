@@ -245,12 +245,14 @@ public class VehiculeDAO {
     }
 
     public boolean deletePermanently(int id) {
-        String sql = "DELETE FROM vehicule WHERE idVehicule = ?";
+        String sql = "DELETE FROM vehicule WHERE idVehicule = ? " +
+                "AND NOT EXISTS (SELECT 1 FROM reservation WHERE idVehicule = ?)";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, id);
+            stmt.setInt(2, id);
             int affectedRows = stmt.executeUpdate();
             return affectedRows > 0;
 

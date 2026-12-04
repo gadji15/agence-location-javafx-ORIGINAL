@@ -3,9 +3,14 @@ package model;
 import java.time.LocalDateTime;
 
 public class Paiement {
+    public static final String STATUT_EN_ATTENTE = "EN_ATTENTE";
+    public static final String STATUT_VALIDE = "VALIDE";
+    public static final String STATUT_ANNULEE = "ANNULEE";
+
     private int idPaiement;
     private int idFacture;
     private String mode;
+    private String statut = STATUT_VALIDE;
     private double montantPaye;
     private String devise;
     private LocalDateTime datePaiement;
@@ -34,6 +39,9 @@ public class Paiement {
 
     public String getMode() { return mode; }
     public void setMode(String mode) { this.mode = mode; }
+
+    public String getStatut() { return statut; }
+    public void setStatut(String statut) { this.statut = statut; }
 
     public double getMontantPaye() { return montantPaye; }
     public void setMontantPaye(double montantPaye) { this.montantPaye = montantPaye; }

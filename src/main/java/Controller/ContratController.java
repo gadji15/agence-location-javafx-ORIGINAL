@@ -98,8 +98,12 @@ public class ContratController {
 
         if (filter == null || "Tous".equals(filter)) {
             contrats = contratDAO.getAll();
-        } else if ("Actifs".equals(filter)) {
-            contrats = contratDAO.getActiveContrats();
+        } else if ("En cours".equals(filter)) {
+            contrats = contratDAO.getByStatut(Contrat.STATUT_EN_COURS);
+        } else if ("Terminés".equals(filter)) {
+            contrats = contratDAO.getByStatut(Contrat.STATUT_TERMINE);
+        } else if ("Résiliés".equals(filter)) {
+            contrats = contratDAO.getByStatut(Contrat.STATUT_RESILIE);
         } else {
             contrats = contratDAO.getAll();
         }
@@ -328,7 +332,7 @@ public class ContratController {
         facture.setIdContrat(contratId);
         facture.setDateEmission(LocalDateTime.now());
         facture.setMontantTotal(contrat.getMontantTotal());
-        facture.setStatut("IMPAYEE");
+        facture.setStatut(Facture.STATUT_NON_PAYEE);
         facture.setMontantPaye(0);
         facture.setResteAPayer(contrat.getMontantTotal());
         facture.setPdfPath(null);
@@ -436,18 +440,19 @@ public class ContratController {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Confirmation de suppression");
         alert.setHeaderText("Supprimer le contrat #" + contrat.getIdContrat() + " ?");
-        alert.setContentText("Cette action est définitive et irréversible !");
+        alert.setContentText("Seul un contrat résilié sans facture ni sanction peut être supprimé. " +
+                "La réservation liée sera conservée.");
 
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
-            libererVehiculeApresCloture(contrat.getIdReservation());
-
             if (contratDAO.delete(contrat.getIdContrat())) {
+                libererVehiculeApresCloture(contrat.getIdReservation());
                 NotificationManager.showSuccess("🗑️ Supprimé",
                         "Contrat #" + contrat.getIdContrat() + " supprimé !");
                 loadContrats();
             } else {
-                NotificationManager.showError("❌ Erreur", "Erreur lors de la suppression.");
+                NotificationManager.showError("❌ Suppression refusée",
+                        "Le contrat doit être résilié et ne pas avoir de facture ou de sanction liée.");
             }
         }
     }
