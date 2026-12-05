@@ -12,7 +12,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -23,13 +22,13 @@ public class SessionManager {
 
     private static SessionManager instance;
     private final Map<String, Object> sessionData = new HashMap<>();
+    private final Map<Integer, LoginAttemptPolicy.State> loginAttemptStates = new HashMap<>();
     private boolean isLoggedIn;
     private String currentUserEmail;
     private String currentUserRole;
     private Integer currentUserId;
     private Integer currentClientId;
     private LocalDateTime loginTime;
-    private boolean defaultAdminPasswordChangeRequired;
     private LocalDateTime lastActivity;
     private Timeline inactivityMonitor;
     private Scene monitoredScene;
@@ -44,17 +43,16 @@ public class SessionManager {
         return instance;
     }
 
-    public boolean authenticate(String email, String password) {
+    public synchronized boolean authenticate(String email, String password) {
         clearSession();
         if (email == null || password == null) {
             return false;
         }
 
-        String sql = "SELECT u.idUtilisateur, u.email, u.role, u.idClient, u.motDePasseHash, "
-                + "u.tentativesConnexion, u.verrouilleJusquA, u.actif, "
+        String sql = "SELECT u.idUtilisateur, u.email, u.role, u.idClient, u.motDePasseHash, u.actif, "
                 + "c.idClient AS linkedClientId, c.actif AS clientActif "
                 + "FROM utilisateur u LEFT JOIN client c ON u.idClient = c.idClient "
-                + "WHERE u.email = ? FOR UPDATE";
+                + "WHERE u.email = ?";
         LocalDateTime now = LocalDateTime.now();
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection()) {
@@ -65,8 +63,6 @@ public class SessionManager {
                 String authenticatedEmail;
                 String role;
                 String storedPassword;
-                int failedAttempts;
-                LocalDateTime lockedUntil;
                 Integer linkedClientId = null;
                 boolean clientActive = false;
                 boolean accountActive;
@@ -82,9 +78,6 @@ public class SessionManager {
                         authenticatedEmail = rs.getString("email");
                         role = rs.getString("role");
                         storedPassword = rs.getString("motDePasseHash");
-                        failedAttempts = rs.getInt("tentativesConnexion");
-                        Timestamp lockTimestamp = rs.getTimestamp("verrouilleJusquA");
-                        lockedUntil = lockTimestamp == null ? null : lockTimestamp.toLocalDateTime();
                         accountActive = rs.getBoolean("actif");
 
                         int clientId = rs.getInt("linkedClientId");
@@ -95,8 +88,8 @@ public class SessionManager {
                     }
                 }
 
-                LoginAttemptPolicy.State loginState =
-                        new LoginAttemptPolicy.State(failedAttempts, lockedUntil);
+                LoginAttemptPolicy.State loginState = loginAttemptStates.getOrDefault(
+                        userId, new LoginAttemptPolicy.State(0, null));
                 if (!accountActive || LoginAttemptPolicy.isLocked(loginState, now)) {
                     conn.rollback();
                     return false;
@@ -108,24 +101,16 @@ public class SessionManager {
 
                 if (!PasswordUtil.matches(password, storedPassword)) {
                     LoginAttemptPolicy.State nextState = LoginAttemptPolicy.recordFailure(loginState, now);
-                    try (PreparedStatement update = conn.prepareStatement(
-                            "UPDATE utilisateur SET tentativesConnexion = ?, verrouilleJusquA = ? "
-                                    + "WHERE idUtilisateur = ?")) {
-                        update.setInt(1, nextState.failedAttempts());
-                        update.setTimestamp(2, nextState.lockedUntil() == null
-                                ? null : Timestamp.valueOf(nextState.lockedUntil()));
-                        update.setInt(3, userId);
-                        update.executeUpdate();
-                    }
                     conn.commit();
+                    loginAttemptStates.put(userId, nextState);
                     return false;
                 }
 
                 String passwordToStore = PasswordUtil.needsRehash(storedPassword)
                         ? PasswordUtil.hash(password) : storedPassword;
                 try (PreparedStatement update = conn.prepareStatement(
-                        "UPDATE utilisateur SET motDePasseHash = ?, tentativesConnexion = 0, "
-                                + "verrouilleJusquA = NULL, dernierAcces = NOW() WHERE idUtilisateur = ?")) {
+                        "UPDATE utilisateur SET motDePasseHash = ?, dernierAcces = NOW() "
+                                + "WHERE idUtilisateur = ?")) {
                     update.setString(1, passwordToStore);
                     update.setInt(2, userId);
                     if (update.executeUpdate() != 1) {
@@ -133,6 +118,7 @@ public class SessionManager {
                     }
                 }
                 conn.commit();
+                loginAttemptStates.remove(userId);
 
                 currentUserId = userId;
                 currentUserEmail = authenticatedEmail;
@@ -140,8 +126,6 @@ public class SessionManager {
                 currentClientId = linkedClientId;
                 loginTime = now;
                 lastActivity = now;
-                defaultAdminPasswordChangeRequired = "ADMIN".equals(role)
-                        && PasswordUtil.matches(password, DEFAULT_ADMIN_PASSWORD);
                 isLoggedIn = true;
                 return true;
             } catch (SQLException | RuntimeException e) {
@@ -200,21 +184,6 @@ public class SessionManager {
         return isLoggedIn && "CLIENT".equals(currentUserRole) && currentClientId != null;
     }
 
-    public boolean mustChangeDefaultAdminPassword() {
-        return isLoggedIn && isAdmin() && defaultAdminPasswordChangeRequired;
-    }
-
-    public boolean isDefaultAdminPassword(String password) {
-        return PasswordUtil.matches(password, DEFAULT_ADMIN_PASSWORD);
-    }
-
-    public void markDefaultAdminPasswordChanged() {
-        if (!isAdmin()) {
-            throw new IllegalStateException("Seul un administrateur connecté peut terminer cette étape.");
-        }
-        defaultAdminPasswordChangeRequired = false;
-    }
-
     public void startInactivityMonitor(Scene scene, Runnable onTimeout) {
         stopInactivityMonitor();
         if (!isLoggedIn || scene == null || onTimeout == null) {
@@ -269,7 +238,6 @@ public class SessionManager {
         currentClientId = null;
         loginTime = null;
         lastActivity = null;
-        defaultAdminPasswordChangeRequired = false;
     }
 
     public void logout() {

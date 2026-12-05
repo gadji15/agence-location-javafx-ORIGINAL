@@ -46,7 +46,7 @@ src/main/java/
 
 ## Sécurité des comptes
 
-- Cinq échecs de connexion consécutifs verrouillent le compte pendant quinze minutes ; le compteur est réinitialisé après une connexion réussie.
+- Cinq échecs de connexion consécutifs verrouillent le compte pendant quinze minutes. Le compteur est gardé en mémoire pendant l'exécution et remis à zéro à la fermeture de l'application ou après une connexion réussie.
 - Une session est déconnectée après soixante minutes sans activité dans l'espace authentifié.
 - Les emails sont validés syntaxiquement, sans liste fixe de domaines ; les mots de passe sont comparés exactement, sans suppression des espaces saisis.
 - La désactivation d'un client désactive aussi son compte de connexion, et la création du profil client et du compte est atomique.
@@ -83,11 +83,11 @@ La modélisation (MEA, MLD) et le cahier des charges sont dans [`docs/`](docs/).
    [`sql/migrations/20261204_align_workflow_statuses.sql`](sql/migrations/20261204_align_workflow_statuses.sql)
    puis [`sql/migrations/20261204_add_payment_status.sql`](sql/migrations/20261204_add_payment_status.sql)
    puis [`sql/migrations/20261204_restrict_history_deletes.sql`](sql/migrations/20261204_restrict_history_deletes.sql)
-   puis [`sql/migrations/20261204_add_login_protection.sql`](sql/migrations/20261204_add_login_protection.sql)
    avant de lancer la version mise à jour.
 
-Les éléments de sécurité ajoutés à `UTILISATEUR` et leur correspondance UML sont décrits dans
-[`docs/UML/authentication-lockout.md`](docs/UML/authentication-lockout.md).
+Si vous aviez déjà exécuté l'ancienne migration `20261204_add_login_protection.sql`,
+sauvegardez la base puis exécutez une seule fois
+[`sql/migrations/20261205_remove_login_protection_columns.sql`](sql/migrations/20261205_remove_login_protection_columns.sql).
 
 ### 2. Lancer l'application
 
@@ -111,7 +111,6 @@ bash scripts/package-windows.sh
 | Client | `client@demo.sn` | `client123` |
 
 Si aucun administrateur n'existe, l'application crée automatiquement le compte `admin@agence.com` au démarrage.
-À sa première connexion avec `admin123`, le nouvel administrateur doit définir un mot de passe personnel avant d'accéder au tableau de bord.
 
 ## Configuration
 
