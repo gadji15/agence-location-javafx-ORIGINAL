@@ -9,6 +9,8 @@ import model.Parking;
 import model.Reservation;
 import model.Vehicule;
 import utils.FormatUtil;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -76,10 +78,11 @@ public class ClientReservationView {
         root.setSpacing(15);
         root.setPadding(new Insets(10));
 
-        Label titleLabel = new Label("📅 Mes Réservations");
+        Label titleLabel = new Label("Mes Réservations");
+        UiIcons.apply(titleLabel, FontAwesomeSolid.CALENDAR_ALT, "#2878a5", 18);
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
-        HBox searchBar = createSearchBar();
+        FlowPane searchBar = createSearchBar();
         VBox formSection = createReservationForm();
         createTable();
         HBox statsBar = createStatsBar();
@@ -95,13 +98,16 @@ public class ClientReservationView {
         VBox.setVgrow(reservationTable, Priority.ALWAYS);
     }
 
-    private HBox createSearchBar() {
-        HBox searchBar = new HBox();
-        searchBar.setSpacing(10);
+    private FlowPane createSearchBar() {
+        FlowPane searchBar = new FlowPane();
+        searchBar.setMaxWidth(Double.MAX_VALUE);
+        searchBar.setHgap(10);
+        searchBar.setVgap(8);
         searchBar.setAlignment(Pos.CENTER_LEFT);
         searchBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label searchLabel = new Label("🔍 Rechercher :");
+        Label searchLabel = new Label("Rechercher :");
+        UiIcons.apply(searchLabel, FontAwesomeSolid.SEARCH, "#64748b", 14);
         searchLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         searchField = new TextField();
@@ -110,13 +116,15 @@ public class ClientReservationView {
         searchField.getStyleClass().add("input-field");
 
         searchButton = new Button("Rechercher");
+        UiIcons.apply(searchButton, FontAwesomeSolid.SEARCH, "#ffffff", 14);
         searchButton.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
-        refreshButton = new Button("🔄 Rafraîchir");
+        refreshButton = new Button("Rafraîchir");
+        UiIcons.apply(refreshButton, FontAwesomeSolid.SYNC_ALT, "#ffffff", 14);
         refreshButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
         Label filterLabel = new Label("Filtrer :");
-        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
+        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         statutFilterComboBox = new ComboBox<>();
         statutFilterComboBox.getItems().addAll(
@@ -127,16 +135,14 @@ public class ClientReservationView {
         statutFilterComboBox.setPrefWidth(120);
         statutFilterComboBox.getStyleClass().add("input-field");
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        Button nouvelleReservationBtn = new Button("➕ Nouvelle réservation");
+        Button nouvelleReservationBtn = new Button("Nouvelle réservation");
+        UiIcons.apply(nouvelleReservationBtn, FontAwesomeSolid.CALENDAR_PLUS, "#ffffff", 14);
         nouvelleReservationBtn.setStyle("-fx-background-color: #2980b9; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
         nouvelleReservationBtn.setOnAction(e -> toggleFormVisibility());
 
         searchBar.getChildren().addAll(
                 searchLabel, searchField, searchButton, refreshButton,
-                filterLabel, statutFilterComboBox, spacer, nouvelleReservationBtn
+                filterLabel, statutFilterComboBox, nouvelleReservationBtn
         );
         return searchBar;
     }
@@ -149,7 +155,8 @@ public class ClientReservationView {
         reservationFormContainer.setVisible(false);
         reservationFormContainer.setManaged(false);
 
-        Label formTitle = new Label("📝 Nouvelle réservation");
+        Label formTitle = new Label("Nouvelle réservation");
+        UiIcons.apply(formTitle, FontAwesomeSolid.CALENDAR_PLUS, "#2878a5", 16);
         formTitle.setStyle("-fx-font-size: 16; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         GridPane formGrid = new GridPane();
@@ -237,10 +244,12 @@ public class ClientReservationView {
         buttonBox.setSpacing(10);
         buttonBox.setAlignment(Pos.CENTER_RIGHT);
 
-        submitReservationButton = new Button("📝 Confirmer la réservation");
+        submitReservationButton = new Button("Confirmer la réservation");
+        UiIcons.apply(submitReservationButton, FontAwesomeSolid.CHECK, "#ffffff", 14);
         submitReservationButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
 
-        cancelReservationButton = new Button("❌ Annuler");
+        cancelReservationButton = new Button("Annuler");
+        UiIcons.apply(cancelReservationButton, FontAwesomeSolid.TIMES, "#ffffff", 14);
         cancelReservationButton.setStyle("-fx-background-color: #95a5a6; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand;");
         cancelReservationButton.setOnAction(e -> toggleFormVisibility());
 
@@ -360,18 +369,16 @@ public class ClientReservationView {
         colDateDemande.setPrefWidth(150);
 
         colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().getStatut();
-            String emoji = switch (statut) {
-                case Reservation.STATUT_EN_ATTENTE -> "⏳";
-                case Reservation.STATUT_VALIDE -> "✅";
-                case Reservation.STATUT_REFUSEE -> "❌";
-                case Reservation.STATUT_ANNULEE -> "🚫";
-                default -> "⚪";
-            };
-            return new SimpleStringProperty(emoji + " " + statut);
+        colStatut.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatut()));
+        colStatut.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String statut, boolean empty) {
+                super.updateItem(statut, empty);
+                setText(null);
+                setGraphic(empty ? null : UiIcons.reservationStatus(statut));
+            }
         });
-        colStatut.setPrefWidth(120);
+        colStatut.setPrefWidth(140);
 
         colLieux = new TableColumn<>("Lieux");
         colLieux.setCellValueFactory(data -> new SimpleStringProperty(
@@ -404,7 +411,8 @@ public class ClientReservationView {
                             && !datePassee;
 
                     if (peutAnnuler) {
-                        annulerBtn.setText("🚫 Annuler");
+                        annulerBtn.setText("Annuler");
+                        UiIcons.apply(annulerBtn, FontAwesomeSolid.BAN, "#ffffff", 13);
                         annulerBtn.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 6 15; -fx-background-radius: 4; -fx-font-size: 12; -fx-font-weight: bold;");
                         annulerBtn.setDisable(false);
 
@@ -415,13 +423,16 @@ public class ClientReservationView {
                         });
                     } else {
                         if ("REFUSEE".equals(statut)) {
-                            annulerBtn.setText("❌ Refusée");
+                            annulerBtn.setText("Refusée");
+                            UiIcons.apply(annulerBtn, FontAwesomeSolid.TIMES_CIRCLE, "#7f8c8d", 13);
                             annulerBtn.setStyle("-fx-background-color: #bdc3c7; -fx-text-fill: #7f8c8d; -fx-padding: 6 15; -fx-background-radius: 4; -fx-font-size: 12;");
                         } else if ("ANNULEE".equals(statut)) {
-                            annulerBtn.setText("🚫 Annulée");
+                            annulerBtn.setText("Annulée");
+                            UiIcons.apply(annulerBtn, FontAwesomeSolid.BAN, "#7f8c8d", 13);
                             annulerBtn.setStyle("-fx-background-color: #bdc3c7; -fx-text-fill: #7f8c8d; -fx-padding: 6 15; -fx-background-radius: 4; -fx-font-size: 12;");
                         } else {
-                            annulerBtn.setText("🔒 Trop tard");
+                            annulerBtn.setText("Trop tard");
+                            UiIcons.apply(annulerBtn, FontAwesomeSolid.LOCK, "#7f8c8d", 13);
                             annulerBtn.setStyle("-fx-background-color: #bdc3c7; -fx-text-fill: #7f8c8d; -fx-padding: 6 15; -fx-background-radius: 4; -fx-font-size: 12;");
                         }
                         annulerBtn.setDisable(true);
@@ -446,26 +457,31 @@ public class ClientReservationView {
         statsBar.setAlignment(Pos.CENTER_LEFT);
         statsBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label statsLabel = new Label("📊 Mes statistiques :");
+        Label statsLabel = new Label("Mes statistiques :");
+        UiIcons.apply(statsLabel, FontAwesomeSolid.CHART_BAR, "#2878a5", 15);
         statsLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         Label totalLabel = new Label("Total: 0");
         totalLabel.setStyle("-fx-text-fill: #2c3e50;");
         totalLabel.setId("totalLabel");
 
-        Label enAttenteLabel = new Label("⏳ En attente: 0");
+        Label enAttenteLabel = new Label("En attente: 0");
+        UiIcons.apply(enAttenteLabel, FontAwesomeSolid.CLOCK, "#d97706", 13);
         enAttenteLabel.setStyle("-fx-text-fill: #f39c12;");
         enAttenteLabel.setId("enAttenteLabel");
 
-        Label accepteeLabel = new Label("✅ Validées: 0");
+        Label accepteeLabel = new Label("Validées: 0");
+        UiIcons.apply(accepteeLabel, FontAwesomeSolid.CHECK_CIRCLE, "#16a34a", 13);
         accepteeLabel.setStyle("-fx-text-fill: #2ecc71;");
         accepteeLabel.setId("accepteeLabel");
 
-        Label refuseeLabel = new Label("❌ Refusées: 0");
+        Label refuseeLabel = new Label("Refusées: 0");
+        UiIcons.apply(refuseeLabel, FontAwesomeSolid.TIMES_CIRCLE, "#dc2626", 13);
         refuseeLabel.setStyle("-fx-text-fill: #e74c3c;");
         refuseeLabel.setId("refuseeLabel");
 
-        Label annuleeLabel = new Label("🚫 Annulées: 0");
+        Label annuleeLabel = new Label("Annulées: 0");
+        UiIcons.apply(annuleeLabel, FontAwesomeSolid.BAN, "#64748b", 13);
         annuleeLabel.setStyle("-fx-text-fill: #95a5a6;");
         annuleeLabel.setId("annuleeLabel");
 
@@ -493,9 +509,9 @@ public class ClientReservationView {
                     switch (id) {
                         case "totalLabel" -> label.setText("Total: " + total);
                         case "enAttenteLabel" -> label.setText("⏳ En attente: " + enAttente);
-                        case "accepteeLabel" -> label.setText("✅ Validées: " + acceptees);
-                        case "refuseeLabel" -> label.setText("❌ Refusées: " + refusees);
-                        case "annuleeLabel" -> label.setText("🚫 Annulées: " + annulees);
+                        case "accepteeLabel" -> label.setText("Validées: " + acceptees);
+                        case "refuseeLabel" -> label.setText("Refusées: " + refusees);
+                        case "annuleeLabel" -> label.setText("Annulées: " + annulees);
                     }
                 }
             }

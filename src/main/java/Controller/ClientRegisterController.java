@@ -8,12 +8,10 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.util.Duration;
 import model.Client;
-import utils.DatabaseConnection;
+import utils.InputValidator;
 import utils.PasswordUtil;
 import view.ClientRegisterView;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 public class ClientRegisterController {
@@ -66,12 +64,12 @@ public class ClientRegisterController {
     private void handleRegister() {
         String nom = view.getNomField().getText().trim();
         String prenom = view.getPrenomField().getText().trim();
-        String email = view.getEmailField().getText().trim();
+        String email = InputValidator.normalizeEmail(view.getEmailField().getText());
         String telephone = view.getTelephoneField().getText().trim();
         String adresse = view.getAdresseField().getText().trim();
         String permisConduire = view.getPermisConduireField().getText().trim();
-        String password = view.getPasswordField().getText().trim();
-        String confirmPassword = view.getConfirmPasswordField().getText().trim();
+        String password = view.getPasswordField().getText();
+        String confirmPassword = view.getConfirmPasswordField().getText();
 
         System.out.println("========================================");
         System.out.println("📝 TENTATIVE D'INSCRIPTION");
@@ -79,90 +77,66 @@ public class ClientRegisterController {
         System.out.println("========================================");
 
         // Validation des champs obligatoires
-        if (nom.isEmpty() || prenom.isEmpty() || email.isEmpty() || telephone.isEmpty() || permisConduire.isEmpty() || password.isEmpty()) {
+        if (nom.isEmpty() || prenom.isEmpty() || email.isEmpty() || telephone.isEmpty()
+                || permisConduire.isEmpty() || password.isBlank()) {
             view.showError(
-                    "⚠️ Veuillez remplir tous les champs obligatoires.");
+                    "Veuillez remplir tous les champs obligatoires.");
             return;
         }
 
         // Validation email
-        if (!email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
-            view.showError("⚠️ Format d'email invalide !");
+        if (!InputValidator.isValidEmail(email)) {
+            view.showError("Format d'email invalide !");
             return;
         }
 
         // Validation téléphone
-        if (!telephone.matches("^[0-9]{9,10}$")) {
-            view.showError("⚠️ Format de téléphone invalide (9-10 chiffres) !");
+        if (!InputValidator.isValidPhone(telephone)) {
+            view.showError("Format de téléphone invalide. Saisissez 9 ou 10 chiffres, ou un numéro international.");
             return;
         }
 
         // Validation mot de passe
         if (!password.equals(confirmPassword)) {
-            view.showError("⚠️ Les mots de passe ne correspondent pas !");
+            view.showError("Les mots de passe ne correspondent pas !");
             return;
         }
 
         if (password.length() < 6) {
-            view.showError("⚠️ Le mot de passe doit contenir au moins 6 caractères !");
+            view.showError("Le mot de passe doit contenir au moins 6 caractères !");
             return;
         }
 
         view.clearError();
 
-        // Vérifier si l'email existe déjà
-        if (clientDAO.emailExists(email)) {
-            view.showError("⚠️ Cet email est déjà utilisé !");
-            return;
-        }
-
         // Créer le client
         Client newClient = new Client(nom, prenom, email, telephone, adresse, permisConduire, true);
 
-        if (clientDAO.create(newClient)) {
-            if (createUserAccount(newClient.getIdClient(), email, password)) {
-                System.out.println("✅ Inscription réussie pour : " + email);
+        try {
+            clientDAO.createAccount(newClient, PasswordUtil.hash(password));
+            System.out.println("✅ Inscription réussie pour : " + email);
 
-                // ===== MESSAGE DE SUCCÈS EN VERT =====
-                view.showSuccess("✅ Inscription réussie ! Redirection vers la connexion...");
+            view.showSuccess("Inscription réussie ! Redirection vers la connexion...");
+            view.getRegisterButton().setDisable(true);
 
-                view.getRegisterButton().setDisable(true);
-
-                PauseTransition delay = new PauseTransition(Duration.seconds(1.5));
-                delay.setOnFinished(new EventHandler<ActionEvent>() {
-                    @Override
-                    public void handle(ActionEvent event) {
-                        if (mainController != null) {
-                            mainController.showClientLogin();
-                        }
+            PauseTransition delay = new PauseTransition(Duration.seconds(1.5));
+            delay.setOnFinished(new EventHandler<ActionEvent>() {
+                @Override
+                public void handle(ActionEvent event) {
+                    if (mainController != null) {
+                        mainController.showClientLogin();
                     }
-                });
-                delay.play();
-            } else {
-                view.showError("❌ Erreur lors de la création du compte utilisateur.");
-                view.getRegisterButton().setDisable(false);
-            }
-        } else {
-            view.showError("❌ Erreur lors de l'inscription. Veuillez réessayer.");
+                }
+            });
+            delay.play();
+        } catch (ClientDao.EmailDejaUtiliseException e) {
+            view.showError("Cet email est déjà utilisé.");
             view.getRegisterButton().setDisable(false);
-        }
-    }
-
-    private boolean createUserAccount(int clientId, String email, String password) {
-        String sql = "INSERT INTO utilisateur (email, motDePasseHash, role, idClient, actif) VALUES (?, ?, 'CLIENT', ?, 1)";
-
-        try (Connection conn = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setString(1, email);
-            stmt.setString(2, PasswordUtil.hash(password));
-            stmt.setInt(3, clientId);
-
-            return stmt.executeUpdate() > 0;
-
         } catch (SQLException e) {
+            System.err.println("Échec de la création du compte client.");
             e.printStackTrace();
-            return false;
+            view.showError("Erreur lors de l'inscription. Veuillez réessayer.");
+            view.getRegisterButton().setDisable(false);
         }
     }
 }

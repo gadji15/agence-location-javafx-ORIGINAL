@@ -8,6 +8,8 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 public class ClientRegisterView {
 
@@ -124,7 +126,8 @@ public class ClientRegisterView {
         logoContainer.getChildren().add(logo);
 
         // Titre
-        Label titleLabel = new Label("📝 Créer un compte");
+        Label titleLabel = new Label("Créer un compte");
+        UiIcons.apply(titleLabel, FontAwesomeSolid.USER_PLUS, "#2ecc71", 20);
         titleLabel.setStyle("-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #2c3e50; -fx-alignment: center;");
         titleLabel.setMaxWidth(Double.MAX_VALUE);
         titleLabel.setAlignment(Pos.CENTER);
@@ -258,13 +261,15 @@ public class ClientRegisterView {
         errorLabel.setVisible(false);
 
         // Bouton d'inscription
-        registerButton = new Button("📝 S'inscrire");
+        registerButton = new Button("S'inscrire");
+        UiIcons.apply(registerButton, FontAwesomeSolid.USER_PLUS, "#ffffff", 15);
         registerButton.setStyle("-fx-pref-height: 40; -fx-background-color: #2ecc71; -fx-background-radius: 6; -fx-text-fill: white; -fx-font-size: 15; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 0 20 0 20;");
         registerButton.setMaxWidth(Double.MAX_VALUE);
         registerButton.setPrefHeight(40);
 
         // Lien vers la connexion
-        loginLink = new Hyperlink("🔑 Déjà un compte ? Se connecter");
+        loginLink = new Hyperlink("Déjà un compte ? Se connecter");
+        UiIcons.apply(loginLink, FontAwesomeSolid.SIGN_IN_ALT, "#3498db", 13);
         loginLink.setStyle("-fx-text-fill: #3498db; -fx-font-size: 13; -fx-underline: true; -fx-cursor: hand; -fx-padding: 8 0 0 0; -fx-alignment: center;");
         loginLink.setMaxWidth(Double.MAX_VALUE);
         loginLink.setAlignment(Pos.CENTER);

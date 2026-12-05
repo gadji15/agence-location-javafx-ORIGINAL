@@ -13,6 +13,8 @@ import model.Contrat;
 import model.Reservation;
 import model.Vehicule;
 import utils.FormatUtil;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -71,11 +73,12 @@ public class ClientContratView {
         root.setPadding(new Insets(10));
 
         // Titre
-        Label titleLabel = new Label("📄 Mes Contrats");
+        Label titleLabel = new Label("Mes Contrats");
+        UiIcons.apply(titleLabel, FontAwesomeSolid.FILE_CONTRACT, "#2878a5", 18);
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // Barre de recherche
-        HBox searchBar = createSearchBar();
+        FlowPane searchBar = createSearchBar();
 
         // Tableau des contrats
         createTable();
@@ -94,13 +97,16 @@ public class ClientContratView {
         VBox.setVgrow(contratTable, Priority.ALWAYS);
     }
 
-    private HBox createSearchBar() {
-        HBox searchBar = new HBox();
-        searchBar.setSpacing(10);
+    private FlowPane createSearchBar() {
+        FlowPane searchBar = new FlowPane();
+        searchBar.setMaxWidth(Double.MAX_VALUE);
+        searchBar.setHgap(10);
+        searchBar.setVgap(8);
         searchBar.setAlignment(Pos.CENTER_LEFT);
         searchBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label searchLabel = new Label("🔍 Rechercher :");
+        Label searchLabel = new Label("Rechercher :");
+        UiIcons.apply(searchLabel, FontAwesomeSolid.SEARCH, "#64748b", 14);
         searchLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         searchField = new TextField();
@@ -109,14 +115,16 @@ public class ClientContratView {
         searchField.getStyleClass().add("input-field");
 
         searchButton = new Button("Rechercher");
+        UiIcons.apply(searchButton, FontAwesomeSolid.SEARCH, "#ffffff", 14);
         searchButton.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
-        refreshButton = new Button("🔄 Rafraîchir");
+        refreshButton = new Button("Rafraîchir");
+        UiIcons.apply(refreshButton, FontAwesomeSolid.SYNC_ALT, "#ffffff", 14);
         refreshButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
         // Filtre par statut
         Label filterLabel = new Label("Filtrer :");
-        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
+        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         statutFilterComboBox = new ComboBox<>();
         statutFilterComboBox.getItems().addAll(
@@ -126,11 +134,8 @@ public class ClientContratView {
         statutFilterComboBox.setPrefWidth(120);
         statutFilterComboBox.getStyleClass().add("input-field");
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
         searchBar.getChildren().addAll(searchLabel, searchField, searchButton, refreshButton,
-                filterLabel, statutFilterComboBox, spacer);
+                filterLabel, statutFilterComboBox);
         return searchBar;
     }
 
@@ -212,19 +217,26 @@ public class ClientContratView {
 
         // Colonne État retour
         colEtatRetour = new TableColumn<>("Retour");
-        colEtatRetour.setCellValueFactory(data -> {
-            String etat = data.getValue().getEtatRetour();
-            if (etat == null || etat.isEmpty()) return new SimpleStringProperty("Non retourné");
-
-            String emoji = switch (etat) {
-                case "BON" -> "✅";
-                case "MOYEN" -> "🟡";
-                case "MAUVAIS" -> "🔴";
-                default -> "⚪";
-            };
-            return new SimpleStringProperty(emoji + " " + etat);
+        colEtatRetour.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getEtatRetour() == null || data.getValue().getEtatRetour().isEmpty()
+                        ? "Non retourné" : data.getValue().getEtatRetour()));
+        colEtatRetour.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String etat, boolean empty) {
+                super.updateItem(etat, empty);
+                if (empty) {
+                    setText(null);
+                    setGraphic(null);
+                } else if ("Non retourné".equals(etat)) {
+                    setText(etat);
+                    setGraphic(null);
+                } else {
+                    setText(null);
+                    setGraphic(UiIcons.returnCondition(etat));
+                }
+            }
         });
-        colEtatRetour.setPrefWidth(100);
+        colEtatRetour.setPrefWidth(120);
 
         // Colonne Kilométrage
         colKilometrage = new TableColumn<>("Km final");
@@ -235,16 +247,16 @@ public class ClientContratView {
 
         // Colonne Statut
         colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            String statut = switch (data.getValue().getStatut()) {
-                case Contrat.STATUT_EN_COURS -> "⏳ En cours";
-                case Contrat.STATUT_TERMINE -> "📦 Terminé";
-                case Contrat.STATUT_RESILIE -> "🚫 Résilié";
-                default -> data.getValue().getStatut();
-            };
-            return new SimpleStringProperty(statut);
+        colStatut.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatut()));
+        colStatut.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String statut, boolean empty) {
+                super.updateItem(statut, empty);
+                setText(null);
+                setGraphic(empty ? null : UiIcons.contractStatus(statut));
+            }
         });
-        colStatut.setPrefWidth(100);
+        colStatut.setPrefWidth(120);
 
         contratTable.getColumns().addAll(
                 colId, colReservation, colVehicule,
@@ -260,22 +272,26 @@ public class ClientContratView {
         statsBar.setAlignment(Pos.CENTER_LEFT);
         statsBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label statsLabel = new Label("📊 Mes statistiques :");
+        Label statsLabel = new Label("Mes statistiques :");
+        UiIcons.apply(statsLabel, FontAwesomeSolid.CHART_BAR, "#2878a5", 15);
         statsLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         Label totalLabel = new Label("Total: 0");
         totalLabel.setStyle("-fx-text-fill: #2c3e50;");
         totalLabel.setId("totalLabel");
 
-        Label actifLabel = new Label("⏳ En cours: 0");
+        Label actifLabel = new Label("En cours: 0");
+        UiIcons.apply(actifLabel, FontAwesomeSolid.CLOCK, "#d97706", 13);
         actifLabel.setStyle("-fx-text-fill: #2ecc71;");
         actifLabel.setId("actifLabel");
 
-        Label clotureLabel = new Label("📦 Terminés: 0");
+        Label clotureLabel = new Label("Terminés: 0");
+        UiIcons.apply(clotureLabel, FontAwesomeSolid.CHECK_CIRCLE, "#16a34a", 13);
         clotureLabel.setStyle("-fx-text-fill: #95a5a6;");
         clotureLabel.setId("clotureLabel");
 
-        Label resilieLabel = new Label("🚫 Résiliés: 0");
+        Label resilieLabel = new Label("Résiliés: 0");
+        UiIcons.apply(resilieLabel, FontAwesomeSolid.BAN, "#64748b", 13);
         resilieLabel.setStyle("-fx-text-fill: #e74c3c;");
         resilieLabel.setId("resilieLabel");
 
@@ -302,9 +318,9 @@ public class ClientContratView {
                 if (id != null) {
                     switch (id) {
                         case "totalLabel" -> label.setText("Total: " + total);
-                        case "actifLabel" -> label.setText("⏳ En cours: " + enCours);
-                        case "clotureLabel" -> label.setText("📦 Terminés: " + termines);
-                        case "resilieLabel" -> label.setText("🚫 Résiliés: " + resilies);
+                        case "actifLabel" -> label.setText("En cours: " + enCours);
+                        case "clotureLabel" -> label.setText("Terminés: " + termines);
+                        case "resilieLabel" -> label.setText("Résiliés: " + resilies);
                     }
                 }
             }

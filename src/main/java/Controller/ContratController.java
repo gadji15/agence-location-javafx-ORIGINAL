@@ -155,7 +155,7 @@ public class ContratController {
         grid.add(new Separator(), 0, row, 2, 1);
 
         row++;
-        Label montantProvisoireLabel = new Label("💰 MONTANT PROVISOIRE (à la réservation)");
+        Label montantProvisoireLabel = new Label("MONTANT PROVISOIRE (à la réservation)");
         montantProvisoireLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #3498db; -fx-font-size: 13;");
         grid.add(montantProvisoireLabel, 0, row, 2, 1);
 
@@ -169,7 +169,7 @@ public class ContratController {
         grid.add(new Separator(), 0, row, 2, 1);
 
         row++;
-        Label fraisLabel = new Label("➕ FRAIS SUPPLÉMENTAIRES (FCFA)");
+        Label fraisLabel = new Label("FRAIS SUPPLÉMENTAIRES (FCFA)");
         fraisLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #e74c3c; -fx-font-size: 13;");
         grid.add(fraisLabel, 0, row, 2, 1);
 
@@ -202,7 +202,7 @@ public class ContratController {
         grid.add(new Separator(), 0, row, 2, 1);
 
         row++;
-        Label recapLabel = new Label("📊 RÉCAPITULATIF");
+        Label recapLabel = new Label("RÉCAPITULATIF");
         recapLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50; -fx-font-size: 14;");
         grid.add(recapLabel, 0, row, 2, 1);
 
@@ -236,13 +236,13 @@ public class ContratController {
 
                 double variation = montantTotal - montantProvisoire;
                 if (variation > 0) {
-                    variationLabel.setText("⬆️ +" + FormatUtil.formatFCFA(variation) + " (frais supplémentaires)");
+                    variationLabel.setText("+" + FormatUtil.formatFCFA(variation) + " (frais supplémentaires)");
                     variationLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-size: 12; -fx-font-style: italic;");
                 } else if (variation < 0) {
-                    variationLabel.setText("⬇️ " + FormatUtil.formatFCFA(variation) + " (remise appliquée)");
+                    variationLabel.setText(FormatUtil.formatFCFA(variation) + " (remise appliquée)");
                     variationLabel.setStyle("-fx-text-fill: #2ecc71; -fx-font-size: 12; -fx-font-style: italic;");
                 } else {
-                    variationLabel.setText("➡️ Aucun changement");
+                    variationLabel.setText("Aucun changement");
                     variationLabel.setStyle("-fx-text-fill: #7f8c8d; -fx-font-size: 12; -fx-font-style: italic;");
                 }
             } catch (Exception e) {
@@ -268,7 +268,7 @@ public class ContratController {
             String kmStr = kilometrageField.getText().trim();
 
             if (etatRetour == null || kmStr.isEmpty()) {
-                NotificationManager.showError("⚠️ Erreur", "Tous les champs sont obligatoires !");
+                NotificationManager.showError("Erreur", "Tous les champs sont obligatoires !");
                 return;
             }
 
@@ -276,7 +276,7 @@ public class ContratController {
             try {
                 kilometrageFinal = Integer.parseInt(kmStr);
             } catch (NumberFormatException e) {
-                NotificationManager.showError("⚠️ Erreur", "Le kilométrage doit être un nombre valide !");
+                NotificationManager.showError("Erreur", "Le kilométrage doit être un nombre valide !");
                 return;
             }
 
@@ -306,14 +306,14 @@ public class ContratController {
                 double montantTotal = sousTotal + fraisRetour + fraisCarburant +
                         fraisRetard + fraisDegradation - remise;
 
-                NotificationManager.showSuccess("✅ Clôturé",
+                NotificationManager.showSuccess("Clôturé",
                         "Contrat #" + contrat.getIdContrat() + " clôturé !\n" +
                                 "Montant total : " + FormatUtil.formatFCFA(montantTotal) + "\n" +
-                                "📄 Facture générée automatiquement" +
-                                (fraisDegradation > 0 ? "\n⚖️ Sanction créée pour dégradation" : ""));
+                                "Facture générée automatiquement" +
+                                (fraisDegradation > 0 ? "\nSanction créée pour dégradation" : ""));
                 loadContrats();
             } else {
-                NotificationManager.showError("❌ Erreur", "Erreur lors de la clôture du contrat.");
+                NotificationManager.showError("Erreur", "Erreur lors de la clôture du contrat.");
             }
         }
     }
@@ -341,11 +341,11 @@ public class ContratController {
         if (factureDAO.create(facture)) {
             System.out.println("✅ Facture #" + facture.getIdFacture() +
                     " créée automatiquement pour le contrat #" + contratId);
-            NotificationManager.showInfo("📄 Facture générée",
+            NotificationManager.showInfo("Facture générée",
                     "Facture #" + facture.getIdFacture() + " créée.\n" +
                             "Montant : " + FormatUtil.formatFCFA(contrat.getMontantTotal()));
         } else {
-            NotificationManager.showError("❌ Erreur", "Erreur lors de la création de la facture.");
+            NotificationManager.showError("Erreur", "Erreur lors de la création de la facture.");
         }
     }
 
@@ -380,11 +380,11 @@ public class ContratController {
             System.out.println("✅ Sanction #" + sanction.getIdSanction() +
                     " créée automatiquement (Montant : " + fraisDegradation + " FCFA)" +
                     " - liée à la facture #" + (facture != null ? facture.getIdFacture() : "N/A"));
-            NotificationManager.showWarning("⚖️ Sanction créée",
+            NotificationManager.showWarning("Sanction créée",
                     "Sanction #" + sanction.getIdSanction() + " créée pour le client.\n" +
                             "Montant : " + FormatUtil.formatFCFA(fraisDegradation));
         } else {
-            NotificationManager.showError("❌ Erreur", "Erreur lors de la création de la sanction.");
+            NotificationManager.showError("Erreur", "Erreur lors de la création de la sanction.");
         }
     }
 
@@ -411,7 +411,7 @@ public class ContratController {
     private void genererFacture(Contrat contrat) {
         Reservation reservation = reservationDAO.getById(contrat.getIdReservation());
         if (reservation == null) {
-            NotificationManager.showError("❌ Erreur", "Réservation non trouvée !");
+            NotificationManager.showError("Erreur", "Réservation non trouvée !");
             return;
         }
 
@@ -419,18 +419,18 @@ public class ContratController {
         Vehicule vehicule = vehiculeDAO.getById(reservation.getIdVehicule());
 
         if (client == null || vehicule == null) {
-            NotificationManager.showError("❌ Erreur", "Client ou véhicule non trouvé !");
+            NotificationManager.showError("Erreur", "Client ou véhicule non trouvé !");
             return;
         }
 
         try {
             String pdfPath = PDFGenerator.generateContratPDF(contrat, client, vehicule);
-            NotificationManager.showSuccess("📄 Contrat généré",
+            NotificationManager.showSuccess("Contrat généré",
                     "Le contrat #" + contrat.getIdContrat() + " a été généré en PDF.\n" +
                             "Montant : " + FormatUtil.formatFCFA(contrat.getMontantTotal()) +
                             "\nFichier : " + pdfPath);
         } catch (java.io.IOException | RuntimeException e) {
-            NotificationManager.showError("❌ Erreur", "Impossible de générer le PDF : " + e.getMessage());
+            NotificationManager.showError("Erreur", "Impossible de générer le PDF : " + e.getMessage());
         }
     }
 
@@ -447,11 +447,11 @@ public class ContratController {
         if (result.isPresent() && result.get() == ButtonType.OK) {
             if (contratDAO.delete(contrat.getIdContrat())) {
                 libererVehiculeApresCloture(contrat.getIdReservation());
-                NotificationManager.showSuccess("🗑️ Supprimé",
+                NotificationManager.showSuccess("Supprimé",
                         "Contrat #" + contrat.getIdContrat() + " supprimé !");
                 loadContrats();
             } else {
-                NotificationManager.showError("❌ Suppression refusée",
+                NotificationManager.showError("Suppression refusée",
                         "Le contrat doit être résilié et ne pas avoir de facture ou de sanction liée.");
             }
         }

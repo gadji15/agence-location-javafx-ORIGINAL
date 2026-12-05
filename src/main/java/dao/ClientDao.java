@@ -3,6 +3,7 @@ package dao;
 
 import model.Client;
 import utils.DatabaseConnection;
+import utils.InputValidator;
 
 import java.sql.*;
 import java.time.LocalDateTime;
@@ -10,6 +11,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ClientDao {
+
+    public static class EmailDejaUtiliseException extends RuntimeException {
+        public EmailDejaUtiliseException() {
+            super("Cette adresse email est déjà utilisée.");
+        }
+    }
 
     // ===== CRUD =====
 
@@ -45,6 +52,66 @@ public class ClientDao {
             e.printStackTrace();
         }
         return false;
+    }
+
+    public void createAccount(Client client, String passwordHash) throws SQLException {
+        String email = InputValidator.normalizeEmail(client.getEmail());
+        String insertClient = "INSERT INTO client "
+                + "(nom, prenom, email, telephone, adresse, permisConduire, actif) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
+        String insertUser = "INSERT INTO utilisateur "
+                + "(email, motDePasseHash, role, idClient, actif) VALUES (?, ?, 'CLIENT', ?, TRUE)";
+
+        try (Connection conn = DatabaseConnection.getInstance().getConnection()) {
+            boolean previousAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                if (emailExists(conn, email)) {
+                    throw new EmailDejaUtiliseException();
+                }
+
+                int clientId;
+                try (PreparedStatement stmt = conn.prepareStatement(insertClient, Statement.RETURN_GENERATED_KEYS)) {
+                    stmt.setString(1, client.getNom());
+                    stmt.setString(2, client.getPrenom());
+                    stmt.setString(3, email);
+                    stmt.setString(4, client.getTelephone());
+                    stmt.setString(5, client.getAdresse());
+                    stmt.setString(6, client.getPermisConduire());
+                    stmt.setBoolean(7, client.isActif());
+                    stmt.executeUpdate();
+                    try (ResultSet keys = stmt.getGeneratedKeys()) {
+                        if (!keys.next()) {
+                            throw new SQLException("La création du client n'a retourné aucun identifiant.");
+                        }
+                        clientId = keys.getInt(1);
+                    }
+                }
+
+                try (PreparedStatement stmt = conn.prepareStatement(insertUser)) {
+                    stmt.setString(1, email);
+                    stmt.setString(2, passwordHash);
+                    stmt.setInt(3, clientId);
+                    stmt.executeUpdate();
+                }
+
+                conn.commit();
+                client.setIdClient(clientId);
+                client.setEmail(email);
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                if (e instanceof SQLException sqlException && sqlException.getErrorCode() == 1062) {
+                    throw new EmailDejaUtiliseException();
+                }
+                throw e;
+            } finally {
+                conn.setAutoCommit(previousAutoCommit);
+            }
+        }
     }
 
     // READ - Récupérer un client par ID
@@ -136,20 +203,55 @@ public class ClientDao {
         String sql = "UPDATE client SET nom = ?, prenom = ?, email = ?, "
                 + "telephone = ?, adresse = ?, permisConduire = ?, "
                 + "actif = ? WHERE idClient = ?";
-        try (Connection conn = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+        try (Connection conn = DatabaseConnection.getInstance().getConnection()) {
+            boolean previousAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                if (emailExistsExcept(conn, client.getEmail(), client.getIdClient())) {
+                    conn.rollback();
+                    return false;
+                }
 
-            stmt.setString(1, client.getNom());
-            stmt.setString(2, client.getPrenom());
-            stmt.setString(3, client.getEmail());
-            stmt.setString(4, client.getTelephone());
-            stmt.setString(5, client.getAdresse());
-            stmt.setString(6, client.getPermisConduire());
-            stmt.setBoolean(7, client.isActif());
-            stmt.setInt(8, client.getIdClient());
+                int affectedRows;
+                try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+                    stmt.setString(1, client.getNom());
+                    stmt.setString(2, client.getPrenom());
+                    stmt.setString(3, InputValidator.normalizeEmail(client.getEmail()));
+                    stmt.setString(4, client.getTelephone());
+                    stmt.setString(5, client.getAdresse());
+                    stmt.setString(6, client.getPermisConduire());
+                    stmt.setBoolean(7, client.isActif());
+                    stmt.setInt(8, client.getIdClient());
+                    affectedRows = stmt.executeUpdate();
+                }
+                if (affectedRows == 0) {
+                    conn.rollback();
+                    return false;
+                }
 
-            int affectedRows = stmt.executeUpdate();
-            return affectedRows > 0;
+                try (PreparedStatement stmt = conn.prepareStatement(
+                        "UPDATE utilisateur SET email = ?, "
+                                + "actif = CASE WHEN role = 'CLIENT' THEN ? ELSE actif END "
+                                + "WHERE idClient = ?")) {
+                    stmt.setString(1, InputValidator.normalizeEmail(client.getEmail()));
+                    stmt.setBoolean(2, client.isActif());
+                    stmt.setInt(3, client.getIdClient());
+                    stmt.executeUpdate();
+                }
+
+                conn.commit();
+                return true;
+            } catch (SQLException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                e.printStackTrace();
+                return false;
+            } finally {
+                conn.setAutoCommit(previousAutoCommit);
+            }
 
         } catch (SQLException e) {
             e.printStackTrace();
@@ -159,14 +261,34 @@ public class ClientDao {
 
     // DELETE - Supprimer un client (soft delete)
     public boolean delete(int id) {
-        String sql = "UPDATE client SET actif = FALSE WHERE idClient = ?";
-
-        try (Connection conn = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setInt(1, id);
-            int affectedRows = stmt.executeUpdate();
-            return affectedRows > 0;
+        try (Connection conn = DatabaseConnection.getInstance().getConnection()) {
+            boolean previousAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try (PreparedStatement clientStmt = conn.prepareStatement(
+                         "UPDATE client SET actif = FALSE WHERE idClient = ?");
+                 PreparedStatement userStmt = conn.prepareStatement(
+                         "UPDATE utilisateur SET actif = FALSE WHERE idClient = ? AND role = 'CLIENT'")) {
+                clientStmt.setInt(1, id);
+                int affectedRows = clientStmt.executeUpdate();
+                if (affectedRows == 0) {
+                    conn.rollback();
+                    return false;
+                }
+                userStmt.setInt(1, id);
+                userStmt.executeUpdate();
+                conn.commit();
+                return true;
+            } catch (SQLException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                e.printStackTrace();
+                return false;
+            } finally {
+                conn.setAutoCommit(previousAutoCommit);
+            }
 
         } catch (SQLException e) {
             e.printStackTrace();
@@ -201,16 +323,15 @@ public class ClientDao {
 
     // Vérifier si un email existe déjà
     public boolean emailExists(String email) {
-        String sql = "SELECT COUNT(*) FROM client WHERE email = ?";
-
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setString(1, email);
-            ResultSet rs = stmt.executeQuery();
-
-            if (rs.next()) {
-                return rs.getInt(1) > 0;
+             PreparedStatement stmt = conn.prepareStatement(
+                     "SELECT 1 FROM client WHERE email = ? "
+                             + "UNION ALL SELECT 1 FROM utilisateur WHERE email = ? LIMIT 1")) {
+            String normalizedEmail = InputValidator.normalizeEmail(email);
+            stmt.setString(1, normalizedEmail);
+            stmt.setString(2, normalizedEmail);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
             }
 
         } catch (SQLException e) {
@@ -221,23 +342,54 @@ public class ClientDao {
 
     // Vérifier si un email existe déjà (sauf pour un ID donné)
     public boolean emailExistsExcept(String email, int id) {
-        String sql = "SELECT COUNT(*) FROM client WHERE email = ? AND idClient != ?";
-
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setString(1, email);
+             PreparedStatement stmt = conn.prepareStatement(
+                     "SELECT 1 FROM client WHERE email = ? AND idClient <> ? "
+                             + "UNION ALL SELECT 1 FROM utilisateur "
+                             + "WHERE email = ? AND (idClient IS NULL OR idClient <> ?) "
+                             + "LIMIT 1")) {
+            String normalizedEmail = InputValidator.normalizeEmail(email);
+            stmt.setString(1, normalizedEmail);
             stmt.setInt(2, id);
-            ResultSet rs = stmt.executeQuery();
-
-            if (rs.next()) {
-                return rs.getInt(1) > 0;
+            stmt.setString(3, normalizedEmail);
+            stmt.setInt(4, id);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
             }
 
         } catch (SQLException e) {
             e.printStackTrace();
         }
         return false;
+    }
+
+    private boolean emailExists(Connection conn, String email) throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT 1 FROM client WHERE email = ? "
+                        + "UNION ALL SELECT 1 FROM utilisateur WHERE email = ? LIMIT 1")) {
+            stmt.setString(1, email);
+            stmt.setString(2, email);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    private boolean emailExistsExcept(Connection conn, String email, int id) throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT 1 FROM client WHERE email = ? AND idClient <> ? "
+                        + "UNION ALL SELECT 1 FROM utilisateur "
+                        + "WHERE email = ? AND (idClient IS NULL OR idClient <> ?) "
+                        + "LIMIT 1")) {
+            String normalizedEmail = InputValidator.normalizeEmail(email);
+            stmt.setString(1, normalizedEmail);
+            stmt.setInt(2, id);
+            stmt.setString(3, normalizedEmail);
+            stmt.setInt(4, id);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        }
     }
 
     // Compter le nombre total de clients

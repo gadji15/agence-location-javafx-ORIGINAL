@@ -5,6 +5,7 @@ import dao.UtilisateurDAO;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import model.Client;
+import utils.InputValidator;
 import utils.SessionManager;
 import view.ClientProfilView;
 
@@ -57,7 +58,7 @@ public class ClientProfilController {
         System.out.println("📋 Chargement du profil pour client ID: " + clientId);
 
         if (clientId <= 0) {
-            view.showError("❌ Erreur: Client non connecté !");
+            view.showError("Erreur: Client non connecté !");
             return;
         }
 
@@ -68,7 +69,7 @@ public class ClientProfilController {
             view.clearError();
             System.out.println("👤 Profil chargé pour: " + client.getPrenom() + " " + client.getNom());
         } else {
-            view.showError("❌ Erreur lors du chargement du profil.");
+            view.showError("Erreur lors du chargement du profil.");
             System.out.println("❌ Client non trouvé pour l'ID: " + clientId);
         }
     }
@@ -81,30 +82,41 @@ public class ClientProfilController {
     private void saveProfil(Client client) {
         if (client == null) return;
 
-        if (clientDAO.emailExistsExcept(client.getEmail(), clientId)) {
-            view.showError("⚠️ Cet email est déjà utilisé par un autre client !");
+        String email = InputValidator.normalizeEmail(client.getEmail());
+        if (!InputValidator.isValidEmail(email)) {
+            view.showError("Format d'email invalide.");
+            return;
+        }
+        if (!InputValidator.isValidPhone(client.getTelephone())) {
+            view.showError("Format de téléphone invalide.");
+            return;
+        }
+        if (clientDAO.emailExistsExcept(email, clientId)) {
+            view.showError("Cet email est déjà utilisé par un autre compte !");
             return;
         }
 
         Client existingClient = clientDAO.getById(clientId);
         if (existingClient == null) {
-            view.showError("❌ Client non trouvé !");
+            view.showError("Client non trouvé !");
             return;
         }
 
         existingClient.setNom(client.getNom());
         existingClient.setPrenom(client.getPrenom());
-        existingClient.setEmail(client.getEmail());
+        existingClient.setEmail(email);
         existingClient.setTelephone(client.getTelephone());
         existingClient.setAdresse(client.getAdresse());
 
         if (clientDAO.update(existingClient)) {
-            view.showSuccess("✅ Profil mis à jour avec succès !");
+            view.showSuccess("Profil mis à jour avec succès !");
             view.setEditingMode(false);
             loadProfil();
-            SessionManager.getInstance().setCurrentUserFullName(existingClient.getPrenom() + " " + existingClient.getNom());
+            SessionManager.getInstance().setCurrentUserEmail(email);
+            SessionManager.getInstance().setCurrentUserFullName(
+                    existingClient.getPrenom() + " " + existingClient.getNom());
         } else {
-            view.showError("❌ Erreur lors de la mise à jour du profil.");
+            view.showError("Erreur lors de la mise à jour du profil.");
         }
     }
 
@@ -115,23 +127,29 @@ public class ClientProfilController {
     }
 
     private void changePassword(String currentPassword, String newPassword) {
-        if (!utilisateurDAO.verifyPassword(SessionManager.getInstance().getCurrentUserId(), currentPassword)) {
-            view.showPasswordError("⚠️ Le mot de passe actuel est incorrect !");
+        Integer userId = SessionManager.getInstance().getCurrentUserId();
+        if (userId == null || !utilisateurDAO.verifyPassword(userId, currentPassword)) {
+            view.showPasswordError("Le mot de passe actuel est incorrect !");
             return;
         }
 
-        if (utilisateurDAO.updatePassword(SessionManager.getInstance().getCurrentUserId(), newPassword)) {
+        if (newPassword == null || newPassword.length() < 6) {
+            view.showPasswordError("Le nouveau mot de passe doit contenir au moins 6 caractères !");
+            return;
+        }
+
+        if (utilisateurDAO.updatePassword(userId, newPassword)) {
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
             alert.setTitle("Succès");
             alert.setHeaderText(null);
-            alert.setContentText("✅ Mot de passe modifié avec succès !");
+            alert.setContentText("Mot de passe modifié avec succès !");
             alert.showAndWait();
 
             view.clearPasswordFields();
             view.clearError();
-            view.showSuccess("✅ Mot de passe modifié avec succès !");
+            view.showSuccess("Mot de passe modifié avec succès !");
         } else {
-            view.showPasswordError("❌ Erreur lors du changement de mot de passe.");
+            view.showPasswordError("Erreur lors du changement de mot de passe.");
         }
     }
 }

@@ -49,7 +49,7 @@ public class PaiementManagementView {
         Label titleLabel = new Label("Historique des paiements");
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
-        HBox searchBar = createSearchBar();
+        FlowPane searchBar = createSearchBar();
         HBox statsBar = createStatsBar();
         createTable();
 
@@ -57,9 +57,11 @@ public class PaiementManagementView {
         VBox.setVgrow(paiementTable, Priority.ALWAYS);
     }
 
-    private HBox createSearchBar() {
-        HBox searchBar = new HBox();
-        searchBar.setSpacing(10);
+    private FlowPane createSearchBar() {
+        FlowPane searchBar = new FlowPane();
+        searchBar.setMaxWidth(Double.MAX_VALUE);
+        searchBar.setHgap(10);
+        searchBar.setVgap(8);
         searchBar.setAlignment(Pos.CENTER_LEFT);
         searchBar.setPadding(new Insets(5, 0, 10, 0));
 
@@ -78,7 +80,7 @@ public class PaiementManagementView {
         refreshButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
         Label filterLabel = new Label("Mode :");
-        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
+        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         modeFilterComboBox = new ComboBox<>();
         modeFilterComboBox.getItems().addAll(
@@ -90,10 +92,7 @@ public class PaiementManagementView {
         modeFilterComboBox.setCellFactory(list -> new PaymentModeCell());
         modeFilterComboBox.setButtonCell(new PaymentModeCell());
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        searchBar.getChildren().addAll(searchLabel, searchField, searchButton, refreshButton, filterLabel, modeFilterComboBox, spacer);
+        searchBar.getChildren().addAll(searchLabel, searchField, searchButton, refreshButton, filterLabel, modeFilterComboBox);
         return searchBar;
     }
 

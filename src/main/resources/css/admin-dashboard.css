@@ -22,9 +22,8 @@
 }
 
 .sidebar-logo {
-    -fx-fit-width: 45;
-    -fx-fit-height: 45;
-    -fx-preserve-ratio: true;
+    -fx-icon-size: 40;
+    -fx-icon-color: #5dade2;
 }
 
 .sidebar-title {
@@ -70,9 +69,8 @@
 }
 
 .sidebar-menu-item .icon-label {
-    -fx-font-size: 16;
-    -fx-min-width: 24;
-    -fx-text-fill: #c8d6e5;
+    -fx-icon-size: 16;
+    -fx-icon-color: #c8d6e5;
 }
 
 .sidebar-menu-item .text-label {
@@ -81,7 +79,7 @@
 }
 
 .sidebar-menu-item.active .icon-label {
-    -fx-text-fill: #5dade2;
+    -fx-icon-color: #5dade2;
 }
 
 .sidebar-menu-item.active .text-label {
@@ -89,7 +87,7 @@
 }
 
 .sidebar-menu-item:hover .icon-label {
-    -fx-text-fill: #ffffff;
+    -fx-icon-color: #ffffff;
 }
 
 .sidebar-menu-item:hover .text-label {

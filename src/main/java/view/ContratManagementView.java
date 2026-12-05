@@ -13,6 +13,8 @@ import model.Contrat;
 import model.Reservation;
 import model.Vehicule;
 import utils.FormatUtil;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -72,23 +74,27 @@ public class ContratManagementView {
         root.setSpacing(15);
         root.setPadding(new Insets(10));
 
-        Label titleLabel = new Label("📄 Gestion des Contrats");
+        Label titleLabel = new Label("Gestion des Contrats");
+        UiIcons.apply(titleLabel, FontAwesomeSolid.FILE_CONTRACT, "#2878a5", 18);
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
-        HBox searchBar = createSearchBar();
+        FlowPane searchBar = createSearchBar();
         createTable();
 
         root.getChildren().addAll(titleLabel, searchBar, contratTable);
         VBox.setVgrow(contratTable, Priority.ALWAYS);
     }
 
-    private HBox createSearchBar() {
-        HBox searchBar = new HBox();
-        searchBar.setSpacing(10);
+    private FlowPane createSearchBar() {
+        FlowPane searchBar = new FlowPane();
+        searchBar.setMaxWidth(Double.MAX_VALUE);
+        searchBar.setHgap(10);
+        searchBar.setVgap(8);
         searchBar.setAlignment(Pos.CENTER_LEFT);
         searchBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label searchLabel = new Label("🔍 Rechercher :");
+        Label searchLabel = new Label("Rechercher :");
+        UiIcons.apply(searchLabel, FontAwesomeSolid.SEARCH, "#64748b", 14);
         searchLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         searchField = new TextField();
@@ -97,13 +103,15 @@ public class ContratManagementView {
         searchField.getStyleClass().add("input-field");
 
         searchButton = new Button("Rechercher");
+        UiIcons.apply(searchButton, FontAwesomeSolid.SEARCH, "#ffffff", 14);
         searchButton.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
-        refreshButton = new Button("🔄 Rafraîchir");
+        refreshButton = new Button("Rafraîchir");
+        UiIcons.apply(refreshButton, FontAwesomeSolid.SYNC_ALT, "#ffffff", 14);
         refreshButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
         Label filterLabel = new Label("Filtrer :");
-        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
+        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         filterComboBox = new ComboBox<>();
         filterComboBox.getItems().addAll("Tous", "En cours", "Terminés", "Résiliés");
@@ -111,11 +119,8 @@ public class ContratManagementView {
         filterComboBox.setPrefWidth(120);
         filterComboBox.getStyleClass().add("input-field");
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
         searchBar.getChildren().addAll(searchLabel, searchField, searchButton, refreshButton,
-                filterLabel, filterComboBox, spacer);
+                filterLabel, filterComboBox);
         return searchBar;
     }
 
@@ -207,46 +212,58 @@ public class ContratManagementView {
 
         // Colonne État retour
         colEtatRetour = new TableColumn<>("Retour");
-        colEtatRetour.setCellValueFactory(data -> {
-            String etat = data.getValue().getEtatRetour();
-            if (etat == null || etat.isEmpty()) return new SimpleStringProperty("Non retourné");
-
-            String emoji = switch (etat) {
-                case "BON" -> "✅";
-                case "MOYEN" -> "🟡";
-                case "MAUVAIS" -> "🔴";
-                default -> "⚪";
-            };
-            return new SimpleStringProperty(emoji + " " + etat);
+        colEtatRetour.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getEtatRetour() == null || data.getValue().getEtatRetour().isEmpty()
+                        ? "Non retourné" : data.getValue().getEtatRetour()));
+        colEtatRetour.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String etat, boolean empty) {
+                super.updateItem(etat, empty);
+                if (empty) {
+                    setText(null);
+                    setGraphic(null);
+                } else if ("Non retourné".equals(etat)) {
+                    setText(etat);
+                    setGraphic(null);
+                } else {
+                    setText(null);
+                    setGraphic(UiIcons.returnCondition(etat));
+                }
+            }
         });
-        colEtatRetour.setPrefWidth(100);
+        colEtatRetour.setPrefWidth(120);
 
         // Colonne Statut
         colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            String statut = switch (data.getValue().getStatut()) {
-                case Contrat.STATUT_EN_COURS -> "⏳ En cours";
-                case Contrat.STATUT_TERMINE -> "📦 Terminé";
-                case Contrat.STATUT_RESILIE -> "🚫 Résilié";
-                default -> data.getValue().getStatut();
-            };
-            return new SimpleStringProperty(statut);
+        colStatut.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatut()));
+        colStatut.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String statut, boolean empty) {
+                super.updateItem(statut, empty);
+                setText(null);
+                setGraphic(empty ? null : UiIcons.contractStatus(statut));
+            }
         });
-        colStatut.setPrefWidth(100);
+        colStatut.setPrefWidth(120);
 
         // Colonne Actions
         colActions = new TableColumn<>("Actions");
         colActions.setPrefWidth(230);
         colActions.setCellFactory(param -> new TableCell<Contrat, Void>() {
-            private final Button cloturerBtn = new Button("📦 Clôturer");
-            private final Button factureBtn = new Button("💰 Facture");
-            private final Button deleteBtn = new Button("🗑️");
+            private final Button cloturerBtn = new Button("Clôturer");
+            private final Button factureBtn = new Button("Facture");
+            private final Button deleteBtn = new Button();
             private final HBox actionBox = new HBox(5, cloturerBtn, factureBtn, deleteBtn);
 
             {
                 cloturerBtn.setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 4 8; -fx-background-radius: 3; -fx-font-size: 10;");
                 factureBtn.setStyle("-fx-background-color: #2980b9; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 4 8; -fx-background-radius: 3; -fx-font-size: 10;");
                 deleteBtn.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 4 8; -fx-background-radius: 3; -fx-font-size: 10;");
+                UiIcons.apply(cloturerBtn, FontAwesomeSolid.CHECK, "#ffffff", 13);
+                UiIcons.apply(factureBtn, FontAwesomeSolid.FILE_INVOICE, "#ffffff", 13);
+                UiIcons.apply(deleteBtn, FontAwesomeSolid.TRASH_ALT, "#ffffff", 13);
+                deleteBtn.setAccessibleText("Supprimer le contrat");
+                deleteBtn.setTooltip(new Tooltip("Supprimer le contrat"));
                 actionBox.setAlignment(Pos.CENTER);
             }
 

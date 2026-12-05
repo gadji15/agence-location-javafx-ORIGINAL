@@ -6,6 +6,8 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import model.Sanction;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -51,11 +53,12 @@ public class ClientSanctionView {
         root.setPadding(new Insets(10));
 
         // Titre
-        Label titleLabel = new Label("⚖️ Mes Sanctions");
+        Label titleLabel = new Label("Mes Sanctions");
+        UiIcons.apply(titleLabel, FontAwesomeSolid.GAVEL, "#2878a5", 18);
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // Barre de recherche
-        HBox searchBar = createSearchBar();
+        FlowPane searchBar = createSearchBar();
 
         // Tableau des sanctions
         createTable();
@@ -74,13 +77,16 @@ public class ClientSanctionView {
         VBox.setVgrow(sanctionTable, Priority.ALWAYS);
     }
 
-    private HBox createSearchBar() {
-        HBox searchBar = new HBox();
-        searchBar.setSpacing(10);
+    private FlowPane createSearchBar() {
+        FlowPane searchBar = new FlowPane();
+        searchBar.setMaxWidth(Double.MAX_VALUE);
+        searchBar.setHgap(10);
+        searchBar.setVgap(8);
         searchBar.setAlignment(Pos.CENTER_LEFT);
         searchBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label searchLabel = new Label("🔍 Rechercher :");
+        Label searchLabel = new Label("Rechercher :");
+        UiIcons.apply(searchLabel, FontAwesomeSolid.SEARCH, "#64748b", 14);
         searchLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         searchField = new TextField();
@@ -92,13 +98,14 @@ public class ClientSanctionView {
         searchButton.getStyleClass().add("action-button");
         searchButton.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
-        refreshButton = new Button("🔄 Rafraîchir");
+        refreshButton = new Button("Rafraîchir");
+        UiIcons.apply(refreshButton, FontAwesomeSolid.SYNC_ALT, "#ffffff", 14);
         refreshButton.getStyleClass().add("action-button");
         refreshButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
         // Filtre par statut
         Label filterLabel = new Label("Filtrer :");
-        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
+        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         statutFilterComboBox = new ComboBox<>();
         statutFilterComboBox.getItems().addAll("Tous", "ACTIVE", "LEVEE", "REDUITE");
@@ -106,11 +113,8 @@ public class ClientSanctionView {
         statutFilterComboBox.setPrefWidth(120);
         statutFilterComboBox.getStyleClass().add("input-field");
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
         searchBar.getChildren().addAll(searchLabel, searchField, searchButton, refreshButton,
-                filterLabel, statutFilterComboBox, spacer);
+                filterLabel, statutFilterComboBox);
         return searchBar;
     }
 
@@ -126,16 +130,16 @@ public class ClientSanctionView {
 
         // Colonne Type
         colType = new TableColumn<>("Type");
-        colType.setCellValueFactory(data -> {
-            String type = data.getValue().getType();
-            String emoji = switch (type) {
-                case "RETARD" -> "⏰";
-                case "DEGRADATION" -> "💥";
-                default -> "📌";
-            };
-            return new SimpleStringProperty(emoji + " " + type);
+        colType.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getType()));
+        colType.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String type, boolean empty) {
+                super.updateItem(type, empty);
+                setText(null);
+                setGraphic(empty ? null : UiIcons.sanctionType(type));
+            }
         });
-        colType.setPrefWidth(120);
+        colType.setPrefWidth(140);
 
         // Colonne Montant
         colMontant = new TableColumn<>("Montant");
@@ -159,17 +163,16 @@ public class ClientSanctionView {
 
         // Colonne Statut
         colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().getStatut();
-            String emoji = switch (statut) {
-                case "ACTIVE" -> "🔴";
-                case "LEVEE" -> "✅";
-                case "REDUITE" -> "🟡";
-                default -> "⚪";
-            };
-            return new SimpleStringProperty(emoji + " " + statut);
+        colStatut.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatut()));
+        colStatut.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String statut, boolean empty) {
+                super.updateItem(statut, empty);
+                setText(null);
+                setGraphic(empty ? null : UiIcons.sanctionStatus(statut));
+            }
         });
-        colStatut.setPrefWidth(110);
+        colStatut.setPrefWidth(130);
 
         sanctionTable.getColumns().addAll(colId, colType, colMontant, colDescription, colDate, colStatut);
     }
@@ -180,22 +183,26 @@ public class ClientSanctionView {
         statsBar.setAlignment(Pos.CENTER_LEFT);
         statsBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label statsLabel = new Label("📊 Mes statistiques :");
+        Label statsLabel = new Label("Mes statistiques :");
+        UiIcons.apply(statsLabel, FontAwesomeSolid.CHART_BAR, "#2878a5", 15);
         statsLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         Label totalLabel = new Label("Total: 0");
         totalLabel.setStyle("-fx-text-fill: #2c3e50;");
         totalLabel.setId("totalLabel");
 
-        Label activeLabel = new Label("🔴 Actives: 0");
+        Label activeLabel = new Label("Actives: 0");
+        UiIcons.apply(activeLabel, FontAwesomeSolid.EXCLAMATION_TRIANGLE, "#dc2626", 13);
         activeLabel.setStyle("-fx-text-fill: #e74c3c;");
         activeLabel.setId("activeLabel");
 
-        Label leveeLabel = new Label("✅ Levées: 0");
+        Label leveeLabel = new Label("Levées: 0");
+        UiIcons.apply(leveeLabel, FontAwesomeSolid.CHECK_CIRCLE, "#16a34a", 13);
         leveeLabel.setStyle("-fx-text-fill: #2ecc71;");
         leveeLabel.setId("leveeLabel");
 
-        Label reduiteLabel = new Label("🟡 Réduites: 0");
+        Label reduiteLabel = new Label("Réduites: 0");
+        UiIcons.apply(reduiteLabel, FontAwesomeSolid.MINUS_CIRCLE, "#d97706", 13);
         reduiteLabel.setStyle("-fx-text-fill: #f39c12;");
         reduiteLabel.setId("reduiteLabel");
 
@@ -222,9 +229,9 @@ public class ClientSanctionView {
                 if (id != null) {
                     switch (id) {
                         case "totalLabel" -> label.setText("Total: " + total);
-                        case "activeLabel" -> label.setText("🔴 Actives: " + actives);
-                        case "leveeLabel" -> label.setText("✅ Levées: " + levees);
-                        case "reduiteLabel" -> label.setText("🟡 Réduites: " + reduites);
+                        case "activeLabel" -> label.setText("Actives: " + actives);
+                        case "leveeLabel" -> label.setText("Levées: " + levees);
+                        case "reduiteLabel" -> label.setText("Réduites: " + reduites);
                     }
                 }
             }

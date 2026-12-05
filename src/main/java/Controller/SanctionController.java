@@ -141,7 +141,7 @@ public class SanctionController {
 
         // Validation
         if (clientStr.isEmpty() || type == null || montantStr.isEmpty() || description.isEmpty() || statut == null) {
-            view.showError("⚠️ Tous les champs sont obligatoires !");
+            view.showError("Tous les champs sont obligatoires !");
             return null;
         }
 
@@ -150,11 +150,11 @@ public class SanctionController {
             idClient = Integer.parseInt(clientStr);
             Client client = clientDAO.getById(idClient);
             if (client == null) {
-                view.showError("⚠️ Client ID " + idClient + " non trouvé !");
+                view.showError("Client ID " + idClient + " non trouvé !");
                 return null;
             }
         } catch (NumberFormatException e) {
-            view.showError("⚠️ L'ID du client doit être un nombre valide !");
+            view.showError("L'ID du client doit être un nombre valide !");
             return null;
         }
 
@@ -162,11 +162,11 @@ public class SanctionController {
         try {
             montant = Double.parseDouble(montantStr);
             if (montant < 0) {
-                view.showError("⚠️ Le montant ne peut pas être négatif !");
+                view.showError("Le montant ne peut pas être négatif !");
                 return null;
             }
         } catch (NumberFormatException e) {
-            view.showError("⚠️ Le montant doit être un nombre valide !");
+            view.showError("Le montant doit être un nombre valide !");
             return null;
         }
 
@@ -179,11 +179,11 @@ public class SanctionController {
         if (sanction == null) return;
 
         if (sanctionDAO.create(sanction)) {
-            showSuccess("✅ Sanction ajoutée avec succès !");
+            showSuccess("Sanction ajoutée avec succès !");
             view.hideForm();
             loadSanctions();
         } else {
-            view.showError("❌ Erreur lors de l'ajout de la sanction.");
+            view.showError("Erreur lors de l'ajout de la sanction.");
         }
     }
 
@@ -193,16 +193,16 @@ public class SanctionController {
         // Vérifier si le client existe
         Client client = clientDAO.getById(sanction.getIdClient());
         if (client == null) {
-            view.showError("⚠️ Client non trouvé !");
+            view.showError("Client non trouvé !");
             return;
         }
 
         if (sanctionDAO.update(sanction)) {
-            showSuccess("✅ Sanction modifiée avec succès !");
+            showSuccess("Sanction modifiée avec succès !");
             view.hideForm();
             loadSanctions();
         } else {
-            view.showError("❌ Erreur lors de la modification de la sanction.");
+            view.showError("Erreur lors de la modification de la sanction.");
         }
     }
 
@@ -217,11 +217,11 @@ public class SanctionController {
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
             if (sanctionDAO.delete(sanction.getIdSanction())) {
-                showSuccess("🗑️ Sanction supprimée !");
+                showSuccess("Sanction supprimée !");
                 view.hideForm();
                 loadSanctions();
             } else {
-                view.showError("❌ Erreur lors de la suppression.");
+                view.showError("Erreur lors de la suppression.");
             }
         }
     }
@@ -237,10 +237,10 @@ public class SanctionController {
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
             if (sanctionDAO.updateStatut(sanction.getIdSanction(), "LEVEE")) {
-                showSuccess("✅ Sanction levée avec succès !");
+                showSuccess("Sanction levée avec succès !");
                 loadSanctions();
             } else {
-                view.showError("❌ Erreur lors du levage de la sanction.");
+                view.showError("Erreur lors du levage de la sanction.");
             }
         }
     }
@@ -257,10 +257,10 @@ public class SanctionController {
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
             if (sanctionDAO.updateStatut(sanction.getIdSanction(), "REDUITE")) {
-                showSuccess("🟡 Sanction réduite avec succès !");
+                showSuccess("Sanction réduite avec succès !");
                 loadSanctions();
             } else {
-                view.showError("❌ Erreur lors de la réduction de la sanction.");
+                view.showError("Erreur lors de la réduction de la sanction.");
             }
         }
     }

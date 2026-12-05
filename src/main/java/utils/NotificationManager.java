@@ -108,7 +108,7 @@ public class NotificationManager {
      * Affiche une notification de réservation créée
      */
     public static void notifyReservationCreated(int reservationId) {
-        showSuccess("✅ Demande enregistrée",
+        showSuccess("Demande enregistrée",
                 "Votre demande N°" + reservationId + " est en attente de validation par l'agence.");
     }
 
@@ -116,7 +116,7 @@ public class NotificationManager {
      * Affiche une notification de réservation annulée
      */
     public static void notifyReservationCancelled(int reservationId) {
-        showInfo("🚫 Réservation annulée",
+        showInfo("Réservation annulée",
                 "La réservation N°" + reservationId + " a été annulée avec succès.");
     }
 
@@ -124,7 +124,7 @@ public class NotificationManager {
      * Affiche une notification de facture générée
      */
     public static void notifyFactureGenerated(int factureId) {
-        showSuccess("💰 Facture générée",
+        showSuccess("Facture générée",
                 "La facture N°" + factureId + " a été générée avec succès !");
     }
 
@@ -132,7 +132,7 @@ public class NotificationManager {
      * Affiche une notification de contrat généré
      */
     public static void notifyContratGenerated(int contratId) {
-        showSuccess("📄 Contrat généré",
+        showSuccess("Contrat généré",
                 "Le contrat N°" + contratId + " a été généré avec succès !");
     }
 }

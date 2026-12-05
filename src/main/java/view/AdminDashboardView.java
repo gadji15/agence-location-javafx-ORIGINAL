@@ -7,7 +7,6 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import model.Client;
@@ -16,6 +15,9 @@ import model.Facture;
 import model.Reservation;
 import model.Vehicule;
 import utils.SessionManager;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -145,16 +147,15 @@ public class AdminDashboardView {
 
         mainScrollPane = new ScrollPane();
         mainScrollPane.setFitToWidth(true);
-        mainScrollPane.setFitToHeight(true);
+        mainScrollPane.setFitToHeight(false);
         mainScrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent; -fx-border-color: transparent;");
         mainScrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         mainScrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
 
         VBox mainContent = createMainContent();
-        mainScrollPane.setContent(mainContent);
 
         root.setLeft(sidebar);
-        root.setCenter(mainScrollPane);
+        root.setCenter(mainContent);
 
         scene = new Scene(root, 1100, 700);
 
@@ -205,16 +206,16 @@ public class AdminDashboardView {
         menuContainer.getStyleClass().add("sidebar-menu");
         menuContainer.setSpacing(1);
 
-        menuAccueil = createMenuItem("🏠", "Accueil", true);
-        menuClients = createMenuItem("👥", "Clients", false);
-        menuVehicules = createMenuItem("🚗", "Véhicules", false);
-        menuParkings = createMenuItem("🅿️", "Parkings", false);
-        menuReservations = createMenuItem("📅", "Réservations", false);
-        menuContrats = createMenuItem("📄", "Contrats", false);
-        menuFactures = createMenuItem("💰", "Factures", false);
-        menuPaiements = createMenuItem("💳", "Paiements", false);
-        menuSanctions = createMenuItem("⚖️", "Sanctions", false);
-        menuStatistiques = createMenuItem("📊", "Statistiques", false);
+        menuAccueil = createMenuItem(FontAwesomeSolid.HOME, "Accueil", true);
+        menuClients = createMenuItem(FontAwesomeSolid.USERS, "Clients", false);
+        menuVehicules = createMenuItem(FontAwesomeSolid.CAR, "Véhicules", false);
+        menuParkings = createMenuItem(FontAwesomeSolid.PARKING, "Parkings", false);
+        menuReservations = createMenuItem(FontAwesomeSolid.CALENDAR_ALT, "Réservations", false);
+        menuContrats = createMenuItem(FontAwesomeSolid.FILE_CONTRACT, "Contrats", false);
+        menuFactures = createMenuItem(FontAwesomeSolid.FILE_INVOICE, "Factures", false);
+        menuPaiements = createMenuItem(FontAwesomeSolid.CREDIT_CARD, "Paiements", false);
+        menuSanctions = createMenuItem(FontAwesomeSolid.GAVEL, "Sanctions", false);
+        menuStatistiques = createMenuItem(FontAwesomeSolid.CHART_BAR, "Statistiques", false);
 
         menuContainer.getChildren().addAll(
                 menuAccueil,
@@ -241,25 +242,7 @@ public class AdminDashboardView {
         header.setAlignment(Pos.CENTER);
         header.setSpacing(5);
 
-        ImageView logo = new ImageView();
-        try {
-            java.io.InputStream inputStream = getClass().getResourceAsStream("/images/user-icon.png");
-            if (inputStream != null) {
-                Image image = new Image(inputStream);
-                logo.setImage(image);
-                logo.setFitWidth(45);
-                logo.setFitHeight(45);
-                logo.setPreserveRatio(true);
-            } else {
-                logo.setFitWidth(45);
-                logo.setFitHeight(45);
-                logo.setStyle("-fx-background-color: #3498db; -fx-background-radius: 22.5;");
-            }
-        } catch (Exception e) {
-            logo.setFitWidth(45);
-            logo.setFitHeight(45);
-            logo.setStyle("-fx-background-color: #3498db; -fx-background-radius: 22.5;");
-        }
+        FontIcon logo = UiIcons.icon(FontAwesomeSolid.USER_CIRCLE, "#5dade2", 40);
         logo.getStyleClass().add("sidebar-logo");
 
         Label title = new Label("Agence Auto");
@@ -272,7 +255,7 @@ public class AdminDashboardView {
         return header;
     }
 
-    private HBox createMenuItem(String icon, String text, boolean active) {
+    private HBox createMenuItem(FontAwesomeSolid icon, String text, boolean active) {
         HBox item = new HBox();
         item.getStyleClass().add("sidebar-menu-item");
         if (active) {
@@ -281,13 +264,17 @@ public class AdminDashboardView {
         item.setAlignment(Pos.CENTER_LEFT);
         item.setSpacing(10);
 
-        Label iconLabel = new Label(icon);
+        FontIcon iconLabel = UiIcons.icon(icon, "#c8d6e5", 16);
         iconLabel.getStyleClass().add("icon-label");
+        StackPane iconSlot = new StackPane(iconLabel);
+        iconSlot.setMinWidth(24);
+        iconSlot.setPrefWidth(24);
+        iconSlot.setMaxWidth(24);
 
         Label textLabel = new Label(text);
         textLabel.getStyleClass().add("text-label");
 
-        item.getChildren().addAll(iconLabel, textLabel);
+        item.getChildren().addAll(iconSlot, textLabel);
         return item;
     }
 
@@ -296,7 +283,8 @@ public class AdminDashboardView {
         footer.getStyleClass().add("sidebar-footer");
         footer.setAlignment(Pos.CENTER);
 
-        logoutButton = new Button("🚪 Déconnexion");
+        logoutButton = new Button("Déconnexion");
+        UiIcons.apply(logoutButton, FontAwesomeSolid.SIGN_OUT_ALT, "#ffffff", 15);
         logoutButton.getStyleClass().add("logout-button");
         logoutButton.setMaxWidth(Double.MAX_VALUE);
 
@@ -318,8 +306,9 @@ public class AdminDashboardView {
         contentArea.setSpacing(15);
         contentArea.getChildren().add(getHomeContent());
 
-        mainContent.getChildren().addAll(topBar, contentArea);
-        VBox.setVgrow(contentArea, Priority.ALWAYS);
+        mainScrollPane.setContent(contentArea);
+        mainContent.getChildren().addAll(topBar, mainScrollPane);
+        VBox.setVgrow(mainScrollPane, Priority.ALWAYS);
 
         return mainContent;
     }
@@ -330,6 +319,7 @@ public class AdminDashboardView {
 
         pageTitleLabel = new Label("Tableau de bord");
         pageTitleLabel.getStyleClass().add("page-title");
+        UiIcons.apply(pageTitleLabel, FontAwesomeSolid.TACHOMETER_ALT, "#3498db", 18);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -354,10 +344,13 @@ public class AdminDashboardView {
         Label adminNameLabel = new Label(adminName);
         adminNameLabel.setStyle("-fx-font-size: 13; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
-        Label adminEmailLabel = new Label("📧 " + adminEmail);
+        Label adminEmailLabel = new Label(adminEmail);
+        UiIcons.apply(adminEmailLabel, FontAwesomeSolid.ENVELOPE, "#64748b", 14);
         adminEmailLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #7f8c8d;");
 
-        Label adminRole = new Label(session.isAdmin() ? "🔑 Admin" : "👤 Utilisateur");
+        Label adminRole = new Label(session.isAdmin() ? "Admin" : "Utilisateur");
+        UiIcons.apply(adminRole, session.isAdmin() ? FontAwesomeSolid.USER_SHIELD : FontAwesomeSolid.USER,
+                "#3498db", 12);
         adminRole.setStyle("-fx-font-size: 10; -fx-text-fill: #3498db; -fx-font-weight: 600;");
 
         adminInfo.getChildren().addAll(adminNameLabel, adminEmailLabel, adminRole);
@@ -378,7 +371,8 @@ public class AdminDashboardView {
         VBox homeContent = new VBox();
         homeContent.setSpacing(15);
 
-        Label title = new Label("📊 Vue d'ensemble");
+        Label title = new Label("Vue d'ensemble");
+        UiIcons.apply(title, FontAwesomeSolid.CHART_BAR, "#2878a5", 18);
         title.setStyle("-fx-font-size: 16; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         GridPane statsGrid = createStatsGrid();
@@ -394,7 +388,8 @@ public class AdminDashboardView {
         container.setPadding(new Insets(14));
         container.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
 
-        Label title = new Label("➡️ Prochaines actions");
+        Label title = new Label("Prochaines actions");
+        UiIcons.apply(title, FontAwesomeSolid.ARROW_RIGHT, "#2878a5", 16);
         title.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         pendingReservationsAction = new Label();
@@ -405,14 +400,17 @@ public class AdminDashboardView {
         unpaidInvoicesAction.getStyleClass().add("workflow-action-label");
 
         Button reservationsButton = new Button("Ouvrir les réservations");
+        UiIcons.apply(reservationsButton, FontAwesomeSolid.CALENDAR_ALT, "#3498db", 14);
         reservationsButton.getStyleClass().add("action-button");
         reservationsButton.setPrefWidth(185);
         reservationsButton.setOnAction(e -> showReservations());
         Button contractsButton = new Button("Ouvrir les contrats");
+        UiIcons.apply(contractsButton, FontAwesomeSolid.FILE_CONTRACT, "#3498db", 14);
         contractsButton.getStyleClass().add("action-button");
         contractsButton.setPrefWidth(185);
         contractsButton.setOnAction(e -> showContrats());
         Button invoicesButton = new Button("Ouvrir les factures");
+        UiIcons.apply(invoicesButton, FontAwesomeSolid.FILE_INVOICE, "#3498db", 14);
         invoicesButton.getStyleClass().add("action-button");
         invoicesButton.setPrefWidth(185);
         invoicesButton.setOnAction(e -> showFactures());
@@ -473,23 +471,23 @@ public class AdminDashboardView {
         int refusees = reservationDAO.countByStatut("REFUSEE");
         int vehiculesDispo = vehiculeDAO.countAvailable();
 
-        demandesTotalesLabel = createStatCard(grid, "📋", String.valueOf(totalReservations), "Demandes totales", "blue");
-        demandesTraiteesLabel = createStatCard(grid, "✅", String.valueOf(validees), "Demandes traitées", "green");
-        demandesEnAttenteLabel = createStatCard(grid, "⏳", String.valueOf(enAttente), "En attente", "orange");
-        demandesRejeteesLabel = createStatCard(grid, "❌", String.valueOf(refusees), "Rejetées", "red");
-        vehiculesDisponiblesLabel = createStatCard(grid, "🚗", String.valueOf(vehiculesDispo), "Véhicules disponibles", "purple");
+        demandesTotalesLabel = createStatCard(grid, FontAwesomeSolid.CLIPBOARD_LIST, String.valueOf(totalReservations), "Demandes totales", "blue");
+        demandesTraiteesLabel = createStatCard(grid, FontAwesomeSolid.CHECK_CIRCLE, String.valueOf(validees), "Demandes traitées", "green");
+        demandesEnAttenteLabel = createStatCard(grid, FontAwesomeSolid.CLOCK, String.valueOf(enAttente), "En attente", "orange");
+        demandesRejeteesLabel = createStatCard(grid, FontAwesomeSolid.TIMES_CIRCLE, String.valueOf(refusees), "Rejetées", "red");
+        vehiculesDisponiblesLabel = createStatCard(grid, FontAwesomeSolid.CAR, String.valueOf(vehiculesDispo), "Véhicules disponibles", "purple");
 
         return grid;
     }
 
-    private Label createStatCard(GridPane grid, String icon, String number, String label, String colorClass) {
+    private Label createStatCard(GridPane grid, FontAwesomeSolid icon, String number, String label, String colorClass) {
         VBox card = new VBox();
         card.getStyleClass().addAll("stat-card", colorClass);
         card.setAlignment(Pos.CENTER);
         card.setSpacing(2);
         card.setMaxWidth(Double.MAX_VALUE);
 
-        Label iconLabel = new Label(icon);
+        FontIcon iconLabel = UiIcons.icon(icon, UiIcons.cardColor(colorClass), 24);
         iconLabel.getStyleClass().add("stat-icon");
 
         Label numberLabel = new Label(number);
@@ -510,7 +508,8 @@ public class AdminDashboardView {
         VBox container = new VBox();
         container.setSpacing(8);
 
-        Label title = new Label("📋 Dernières réservations");
+        Label title = new Label("Dernières réservations");
+        UiIcons.apply(title, FontAwesomeSolid.CALENDAR_ALT, "#2878a5", 16);
         title.getStyleClass().add("table-title");
 
         reservationTable = new TableView<>();
@@ -545,16 +544,15 @@ public class AdminDashboardView {
         colDateDebut.setPrefWidth(140);
 
         TableColumn<Reservation, String> colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().getStatut();
-            String emoji = switch (statut) {
-                case "EN_ATTENTE" -> "⏳";
-                case Reservation.STATUT_VALIDE -> "✅";
-                case "REFUSEE" -> "❌";
-                case "ANNULEE" -> "🚫";
-                default -> "⚪";
-            };
-            return new javafx.beans.property.SimpleStringProperty(emoji + " " + statut);
+        colStatut.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(data.getValue().getStatut()));
+        colStatut.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String statut, boolean empty) {
+                super.updateItem(statut, empty);
+                setText(null);
+                setGraphic(empty ? null : UiIcons.reservationStatus(statut));
+            }
         });
         colStatut.setPrefWidth(120);
 
@@ -682,73 +680,83 @@ public class AdminDashboardView {
     // ===== MÉTHODES DE NAVIGATION =====
     public void showHome() {
         setActiveMenuItem(menuAccueil);
-        pageTitleLabel.setText("Tableau de bord");
+        setPageTitle("Tableau de bord", FontAwesomeSolid.TACHOMETER_ALT);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getHomeContent());
+        mainScrollPane.setVvalue(0);
         refreshStats();
     }
 
     public void showClients() {
         setActiveMenuItem(menuClients);
-        pageTitleLabel.setText("👥 Gestion des Clients");
+        setPageTitle("Gestion des Clients", FontAwesomeSolid.USERS);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getClientContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showVehicules() {
         setActiveMenuItem(menuVehicules);
-        pageTitleLabel.setText("🚗 Gestion des Véhicules");
+        setPageTitle("Gestion des Véhicules", FontAwesomeSolid.CAR);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getVehiculeContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showParkings() {
         setActiveMenuItem(menuParkings);
-        pageTitleLabel.setText("🅿️ Gestion des Parkings");
+        setPageTitle("Gestion des Parkings", FontAwesomeSolid.PARKING);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getParkingContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showReservations() {
         setActiveMenuItem(menuReservations);
-        pageTitleLabel.setText("📅 Gestion des Réservations");
+        setPageTitle("Gestion des Réservations", FontAwesomeSolid.CALENDAR_ALT);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getReservationContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showContrats() {
         setActiveMenuItem(menuContrats);
-        pageTitleLabel.setText("📄 Gestion des Contrats");
+        setPageTitle("Gestion des Contrats", FontAwesomeSolid.FILE_CONTRACT);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getContratContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showFactures() {
         setActiveMenuItem(menuFactures);
-        pageTitleLabel.setText("💰 Gestion des Factures");
+        setPageTitle("Gestion des Factures", FontAwesomeSolid.FILE_INVOICE);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getFactureContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showPaiements() {
         setActiveMenuItem(menuPaiements);
-        pageTitleLabel.setText("💳 Historique des Paiements");
+        setPageTitle("Historique des Paiements", FontAwesomeSolid.CREDIT_CARD);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getPaiementContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showSanctions() {
         setActiveMenuItem(menuSanctions);
-        pageTitleLabel.setText("⚖️ Gestion des Sanctions");
+        setPageTitle("Gestion des Sanctions", FontAwesomeSolid.GAVEL);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getSanctionContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showStatistiques() {
         setActiveMenuItem(menuStatistiques);
-        pageTitleLabel.setText("📊 Statistiques");
+        setPageTitle("Statistiques", FontAwesomeSolid.CHART_BAR);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getStatistiqueContent());
+        mainScrollPane.setVvalue(0);
     }
 
     private void setActiveMenuItem(HBox activeItem) {
@@ -758,6 +766,11 @@ public class AdminDashboardView {
             }
         }
         activeItem.getStyleClass().add("active");
+    }
+
+    private void setPageTitle(String text, FontAwesomeSolid icon) {
+        pageTitleLabel.setText(text);
+        UiIcons.apply(pageTitleLabel, icon, "#3498db", 18);
     }
 
     // ===== GETTERS =====

@@ -121,13 +121,13 @@ public class FactureController {
                     case DEPASSEMENT_SOLDE -> "Le paiement dépasse le solde restant de la facture.";
                     default -> "Le paiement n'a pas pu être enregistré. Aucune modification partielle n'a été conservée.";
                 };
-                NotificationManager.showError("❌ Paiement non enregistré", message);
+                NotificationManager.showError("Paiement non enregistré", message);
                 return;
             }
 
             Facture factureUpdated = factureDAO.getById(facture.getIdFacture());
             if (factureUpdated == null) {
-                NotificationManager.showError("❌ Erreur", "Paiement enregistré, mais la facture n'a pas pu être relue.");
+                NotificationManager.showError("Erreur", "Paiement enregistré, mais la facture n'a pas pu être relue.");
                 loadFactures();
                 return;
             }
@@ -137,13 +137,13 @@ public class FactureController {
                     "Mode : " + paiement.getMode() + "\n" +
                     "Statut facture : " + statut;
 
-            NotificationManager.showSuccess("✅ Paiement enregistré", message);
+            NotificationManager.showSuccess("Paiement enregistré", message);
             loadFactures();
 
         } catch (Exception ex) {
             System.err.println("❌ EXCEPTION dans ouvrirDialoguePaiement :");
             ex.printStackTrace();
-            NotificationManager.showError("❌ Exception",
+            NotificationManager.showError("Exception",
                     ex.getClass().getSimpleName() + " : " + ex.getMessage());
         }
     }
@@ -167,9 +167,9 @@ public class FactureController {
                 }
                 case AUCUN_PAIEMENT_VALIDE -> NotificationManager.showInfo("Aucun paiement à annuler",
                         "Cette facture ne contient aucun paiement validé.");
-                case FACTURE_INTROUVABLE -> NotificationManager.showError("❌ Erreur",
+                case FACTURE_INTROUVABLE -> NotificationManager.showError("Erreur",
                         "La facture n'existe plus.");
-                case ECHEC -> NotificationManager.showError("❌ Erreur",
+                case ECHEC -> NotificationManager.showError("Erreur",
                         "Les paiements n'ont pas pu être annulés. Aucune modification partielle n'a été conservée.");
             }
         }
@@ -180,31 +180,31 @@ public class FactureController {
 
         Contrat contrat = contratDAO.getById(facture.getIdContrat());
         if (contrat == null) {
-            NotificationManager.showError("❌ Erreur", "Contrat non trouvé !");
+            NotificationManager.showError("Erreur", "Contrat non trouvé !");
             return;
         }
 
         Reservation reservation = reservationDAO.getById(contrat.getIdReservation());
         if (reservation == null) {
-            NotificationManager.showError("❌ Erreur", "Réservation associée au contrat non trouvée !");
+            NotificationManager.showError("Erreur", "Réservation associée au contrat non trouvée !");
             return;
         }
 
         Client client = clientDAO.getById(reservation.getIdClient());
         Vehicule vehicule = vehiculeDAO.getById(reservation.getIdVehicule());
         if (client == null || vehicule == null) {
-            NotificationManager.showError("❌ Erreur", "Client ou véhicule associé à la facture non trouvé !");
+            NotificationManager.showError("Erreur", "Client ou véhicule associé à la facture non trouvé !");
             return;
         }
 
         try {
             String pdfPath = PDFGenerator.generateFacturePDF(facture, contrat, client, vehicule);
-            NotificationManager.showSuccess("📄 PDF généré",
+            NotificationManager.showSuccess("PDF généré",
                     "Facture #" + facture.getIdFacture() + " générée !\n" +
                             "Montant : " + FormatUtil.formatFCFA(facture.getMontantTotal()) +
                             "\nFichier : " + pdfPath);
         } catch (java.io.IOException | RuntimeException e) {
-            NotificationManager.showError("❌ Erreur", "Impossible de générer le PDF : " + e.getMessage());
+            NotificationManager.showError("Erreur", "Impossible de générer le PDF : " + e.getMessage());
         }
     }
 
@@ -219,11 +219,11 @@ public class FactureController {
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
             if (factureDAO.delete(facture.getIdFacture())) {
-                NotificationManager.showSuccess("🗑️ Supprimée",
+                NotificationManager.showSuccess("Supprimée",
                         "Facture #" + facture.getIdFacture() + " supprimée !");
                 loadFactures();
             } else {
-                NotificationManager.showError("❌ Suppression refusée",
+                NotificationManager.showError("Suppression refusée",
                         "La facture est liée à un paiement ou à une sanction, ou une erreur SQL est survenue. " +
                                 "Son historique est conservé.");
             }

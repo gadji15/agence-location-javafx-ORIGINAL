@@ -7,6 +7,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import javafx.util.Duration;
+import utils.InputValidator;
 import utils.SessionManager;
 import view.ClientDashboardView;
 import view.ClientLoginView;
@@ -81,8 +82,8 @@ public class ClientLoginController {
     }
 
     private void handleLogin() {
-        String email = view.getEmailField().getText().trim();
-        String password = view.getPasswordField().getText().trim();
+        String email = InputValidator.normalizeEmail(view.getEmailField().getText());
+        String password = view.getPasswordField().getText();
 
         System.out.println("========================================");
         System.out.println("🔐 TENTATIVE DE CONNEXION CLIENT");
@@ -90,13 +91,13 @@ public class ClientLoginController {
         System.out.println("========================================");
 
         // Validation
-        if (email.isEmpty() || password.isEmpty()) {
-            view.showError("⚠️ Veuillez remplir tous les champs");
+        if (email.isEmpty() || password.isBlank()) {
+            view.showError("Veuillez remplir tous les champs");
             return;
         }
 
-        if (!email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
-            view.showError("⚠️ Format d'email invalide");
+        if (!InputValidator.isValidEmail(email)) {
+            view.showError("Format d'email invalide");
             return;
         }
 
@@ -109,7 +110,7 @@ public class ClientLoginController {
                 System.out.println("✅ Connexion CLIENT réussie !");
 
                 // ===== MESSAGE DE SUCCÈS EN VERT =====
-                view.showSuccess("✅ Connexion réussie ! Redirection...");
+                view.showSuccess("Connexion réussie ! Redirection...");
 
                 view.getLoginButton().setDisable(true);
 
@@ -124,14 +125,14 @@ public class ClientLoginController {
             } else {
                 sessionManager.logout();
                 // ===== MESSAGE D'ERREUR EN ROUGE =====
-                view.showError("❌ Accès client uniquement. Veuillez utiliser l'espace admin.");
+                view.showError("Accès client uniquement. Veuillez utiliser l'espace admin.");
                 view.getPasswordField().clear();
                 view.getPasswordField().requestFocus();
             }
         } else {
             System.out.println("❌ ÉCHEC DE CONNEXION CLIENT");
             // ===== MESSAGE D'ERREUR EN ROUGE =====
-            view.showError("❌ Email ou mot de passe incorrect");
+            view.showError("Email ou mot de passe incorrect");
             view.getPasswordField().clear();
             view.getPasswordField().requestFocus();
         }
@@ -145,6 +146,11 @@ public class ClientLoginController {
         currentStage.setScene(dashboardView.getScene());
         currentStage.setTitle("Agence de Location - Tableau de Bord Client");
         currentStage.show();
+        sessionManager.startInactivityMonitor(dashboardView.getScene(), () -> {
+            if (mainController != null) {
+                mainController.showClientLogin();
+            }
+        });
     }
 
     public static void returnToLogin(Stage currentStage, MainController mainController) {

@@ -8,6 +8,8 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import model.Facture;
 import utils.FormatUtil;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -57,11 +59,12 @@ public class FactureManagementView {
         root.setPadding(new Insets(10));
 
         // Titre
-        Label titleLabel = new Label("💰 Gestion des Factures");
+        Label titleLabel = new Label("Gestion des Factures");
+        UiIcons.apply(titleLabel, FontAwesomeSolid.FILE_INVOICE, "#2878a5", 18);
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // Barre de recherche
-        HBox searchBar = createSearchBar();
+        FlowPane searchBar = createSearchBar();
 
         // Statistiques
         HBox statsBar = createStatsBar();
@@ -80,13 +83,16 @@ public class FactureManagementView {
         VBox.setVgrow(factureTable, Priority.ALWAYS);
     }
 
-    private HBox createSearchBar() {
-        HBox searchBar = new HBox();
-        searchBar.setSpacing(10);
+    private FlowPane createSearchBar() {
+        FlowPane searchBar = new FlowPane();
+        searchBar.setMaxWidth(Double.MAX_VALUE);
+        searchBar.setHgap(10);
+        searchBar.setVgap(8);
         searchBar.setAlignment(Pos.CENTER_LEFT);
         searchBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label searchLabel = new Label("🔍 Rechercher :");
+        Label searchLabel = new Label("Rechercher :");
+        UiIcons.apply(searchLabel, FontAwesomeSolid.SEARCH, "#64748b", 14);
         searchLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         searchField = new TextField();
@@ -95,18 +101,20 @@ public class FactureManagementView {
         searchField.getStyleClass().add("input-field");
 
         searchButton = new Button("Rechercher");
+        UiIcons.apply(searchButton, FontAwesomeSolid.SEARCH, "#ffffff", 14);
         searchButton.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; " +
                 "-fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; " +
                 "-fx-cursor: hand;");
 
-        refreshButton = new Button("🔄 Rafraîchir");
+        refreshButton = new Button("Rafraîchir");
+        UiIcons.apply(refreshButton, FontAwesomeSolid.SYNC_ALT, "#ffffff", 14);
         refreshButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; " +
                 "-fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; " +
                 "-fx-cursor: hand;");
 
         // Filtre par statut
         Label filterLabel = new Label("Filtrer :");
-        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
+        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         statutFilterComboBox = new ComboBox<>();
         statutFilterComboBox.getItems().addAll(
@@ -116,12 +124,9 @@ public class FactureManagementView {
         statutFilterComboBox.setPrefWidth(130);
         statutFilterComboBox.getStyleClass().add("input-field");
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
         searchBar.getChildren().addAll(
                 searchLabel, searchField, searchButton, refreshButton,
-                filterLabel, statutFilterComboBox, spacer
+                filterLabel, statutFilterComboBox
         );
         return searchBar;
     }
@@ -132,37 +137,44 @@ public class FactureManagementView {
         statsBar.setAlignment(Pos.CENTER_LEFT);
         statsBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label statsLabel = new Label("📊 Statistiques :");
+        Label statsLabel = new Label("Statistiques :");
+        UiIcons.apply(statsLabel, FontAwesomeSolid.CHART_BAR, "#2878a5", 15);
         statsLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         Label totalLabel = new Label("Total: 0");
         totalLabel.setStyle("-fx-text-fill: #2c3e50;");
         totalLabel.setId("totalLabel");
 
-        Label payeeLabel = new Label("✅ Payées: 0");
+        Label payeeLabel = new Label("Payées: 0");
+        UiIcons.apply(payeeLabel, FontAwesomeSolid.CHECK_CIRCLE, "#16a34a", 13);
         payeeLabel.setStyle("-fx-text-fill: #2ecc71;");
         payeeLabel.setId("payeeLabel");
 
-        Label partielleLabel = new Label("🟡 Partielles: 0");
+        Label partielleLabel = new Label("Partielles: 0");
+        UiIcons.apply(partielleLabel, FontAwesomeSolid.EXCLAMATION_CIRCLE, "#d97706", 13);
         partielleLabel.setStyle("-fx-text-fill: #f39c12;");
         partielleLabel.setId("partielleLabel");
 
-        Label impayeeLabel = new Label("❌ Non payées: 0");
+        Label impayeeLabel = new Label("Non payées: 0");
+        UiIcons.apply(impayeeLabel, FontAwesomeSolid.EXCLAMATION_TRIANGLE, "#dc2626", 13);
         impayeeLabel.setStyle("-fx-text-fill: #e74c3c;");
         impayeeLabel.setId("impayeeLabel");
 
         Separator separator = new Separator(Orientation.VERTICAL);
         separator.setPadding(new Insets(0, 5, 0, 5));
 
-        Label montantLabel = new Label("💰 Total: 0 FCFA");
+        Label montantLabel = new Label("Total: 0 FCFA");
+        UiIcons.apply(montantLabel, FontAwesomeSolid.MONEY_BILL_ALT, "#64748b", 13);
         montantLabel.setStyle("-fx-text-fill: #2c3e50; -fx-font-weight: bold;");
         montantLabel.setId("montantLabel");
 
-        Label payeLabel = new Label("💵 Payé: 0 FCFA");
+        Label payeLabel = new Label("Payé: 0 FCFA");
+        UiIcons.apply(payeLabel, FontAwesomeSolid.CHECK_CIRCLE, "#16a34a", 13);
         payeLabel.setStyle("-fx-text-fill: #2ecc71; -fx-font-weight: bold;");
         payeLabel.setId("payeLabel");
 
-        Label resteLabel = new Label("⏳ Reste: 0 FCFA");
+        Label resteLabel = new Label("Reste: 0 FCFA");
+        UiIcons.apply(resteLabel, FontAwesomeSolid.CLOCK, "#d97706", 13);
         resteLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-weight: bold;");
         resteLabel.setId("resteLabel");
 
@@ -224,14 +236,21 @@ public class FactureManagementView {
 
         // Colonne Statut
         colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            Facture facture = data.getValue();
-            String emoji = Facture.STATUT_PAYEE.equals(facture.getStatut())
-                    ? "✅ PAYÉE"
-                    : facture.isPartiellementPayee() ? "🟡 PARTIELLE" : "❌ NON PAYÉE";
-            return new SimpleStringProperty(emoji);
+        colStatut.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatut()));
+        colStatut.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String statut, boolean empty) {
+                super.updateItem(statut, empty);
+                setText(null);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    Facture facture = getTableView().getItems().get(getIndex());
+                    setGraphic(UiIcons.invoiceStatus(facture));
+                }
+            }
         });
-        colStatut.setPrefWidth(120);
+        colStatut.setPrefWidth(140);
 
         // Colonne Date paiement
         colDatePaiement = new TableColumn<>("Payée le");
@@ -247,10 +266,10 @@ public class FactureManagementView {
         colActions = new TableColumn<>("Actions");
         colActions.setPrefWidth(280);
         colActions.setCellFactory(param -> new TableCell<Facture, Void>() {
-            private final Button payerBtn = new Button("✅ Payer");
-            private final Button impayerBtn = new Button("↩ Annuler");
-            private final Button pdfBtn = new Button("📄 PDF");
-            private final Button deleteBtn = new Button("🗑️");
+            private final Button payerBtn = new Button("Payer");
+            private final Button impayerBtn = new Button("Annuler");
+            private final Button pdfBtn = new Button("PDF");
+            private final Button deleteBtn = new Button();
             private final HBox actionBox = new HBox(5, payerBtn, impayerBtn, pdfBtn, deleteBtn);
 
             {
@@ -263,6 +282,12 @@ public class FactureManagementView {
                         "-fx-cursor: hand; -fx-padding: 4 10; -fx-background-radius: 3; -fx-font-size: 11;");
                 deleteBtn.setStyle("-fx-background-color: #95a5a6; -fx-text-fill: white; " +
                         "-fx-cursor: hand; -fx-padding: 4 10; -fx-background-radius: 3; -fx-font-size: 11;");
+                UiIcons.apply(payerBtn, FontAwesomeSolid.CREDIT_CARD, "#ffffff", 13);
+                UiIcons.apply(impayerBtn, FontAwesomeSolid.UNDO, "#ffffff", 13);
+                UiIcons.apply(pdfBtn, FontAwesomeSolid.FILE_PDF, "#ffffff", 13);
+                UiIcons.apply(deleteBtn, FontAwesomeSolid.TRASH_ALT, "#ffffff", 13);
+                deleteBtn.setAccessibleText("Supprimer la facture");
+                deleteBtn.setTooltip(new Tooltip("Supprimer la facture"));
                 actionBox.setAlignment(Pos.CENTER);
             }
 
@@ -350,12 +375,12 @@ public class FactureManagementView {
                 if (id != null) {
                     switch (id) {
                         case "totalLabel" -> label.setText("Total: " + total);
-                        case "payeeLabel" -> label.setText("✅ Payées: " + payees);
-                        case "partielleLabel" -> label.setText("🟡 Partielles: " + partielles);
-                        case "impayeeLabel" -> label.setText("❌ Non payées: " + impayees);
-                        case "montantLabel" -> label.setText("💰 Total: " + FormatUtil.formatFCFA(montantTotal));
-                        case "payeLabel" -> label.setText("💵 Payé: " + FormatUtil.formatFCFA(montantPaye));
-                        case "resteLabel" -> label.setText("⏳ Reste: " + FormatUtil.formatFCFA(resteAPayer));
+                        case "payeeLabel" -> label.setText("Payées: " + payees);
+                        case "partielleLabel" -> label.setText("Partielles: " + partielles);
+                        case "impayeeLabel" -> label.setText("Non payées: " + impayees);
+                        case "montantLabel" -> label.setText("Total: " + FormatUtil.formatFCFA(montantTotal));
+                        case "payeLabel" -> label.setText("Payé: " + FormatUtil.formatFCFA(montantPaye));
+                        case "resteLabel" -> label.setText("Reste: " + FormatUtil.formatFCFA(resteAPayer));
                     }
                 }
             }

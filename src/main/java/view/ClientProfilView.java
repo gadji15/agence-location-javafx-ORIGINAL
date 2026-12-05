@@ -6,14 +6,16 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.text.Text;
 import model.Client;
+import utils.InputValidator;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.time.format.DateTimeFormatter;
 
 public class ClientProfilView {
 
     private VBox root;
-    private ScrollPane scrollPane;  // Ajout du ScrollPane
-    private VBox contentContainer;   // Conteneur pour le contenu
+    private VBox contentContainer;
 
     // ===== COMPOSANTS DU FORMULAIRE =====
     private TextField nomField;
@@ -65,14 +67,6 @@ public class ClientProfilView {
         root.setPadding(new Insets(10));
         root.setFillWidth(true);
 
-        // ===== CRÉATION DU SCROLLPANE =====
-        scrollPane = new ScrollPane();
-        scrollPane.setFitToWidth(true);
-        scrollPane.setFitToHeight(true);
-        scrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent; -fx-border-color: transparent;");
-        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-
         // Conteneur du contenu
         contentContainer = new VBox();
         contentContainer.setSpacing(20);
@@ -80,7 +74,8 @@ public class ClientProfilView {
         contentContainer.setFillWidth(true);
 
         // Titre
-        Label titleLabel = new Label("👤 Mon Profil");
+        Label titleLabel = new Label("Mon Profil");
+        UiIcons.apply(titleLabel, FontAwesomeSolid.USER, "#2878a5", 18);
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // Sous-titre
@@ -114,12 +109,8 @@ public class ClientProfilView {
                 successLabel
         );
 
-        // Ajout du conteneur dans le ScrollPane
-        scrollPane.setContent(contentContainer);
-
-        // Ajout du ScrollPane dans la racine
-        root.getChildren().add(scrollPane);
-        VBox.setVgrow(scrollPane, Priority.ALWAYS);
+        root.getChildren().add(contentContainer);
+        VBox.setVgrow(contentContainer, Priority.ALWAYS);
     }
 
     private VBox createProfilForm() {
@@ -129,7 +120,8 @@ public class ClientProfilView {
         formContainer.setStyle("-fx-background-color: white; -fx-background-radius: 8; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 5, 0, 0, 2);");
         formContainer.setFillWidth(true);
 
-        Label formTitle = new Label("📋 Informations personnelles");
+        Label formTitle = new Label("Informations personnelles");
+        UiIcons.apply(formTitle, FontAwesomeSolid.ADDRESS_CARD, "#2878a5", 15);
         formTitle.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // Grille du formulaire
@@ -218,7 +210,8 @@ public class ClientProfilView {
         Label statutTitreLabel = new Label("Statut");
         statutTitreLabel.setStyle("-fx-font-size: 13; -fx-font-weight: 600; -fx-text-fill: #34495e;");
         statutTitreLabel.setMinWidth(80);
-        statutLabel = new Label("✅ Actif");
+        statutLabel = new Label("Actif");
+        UiIcons.apply(statutLabel, FontAwesomeSolid.CHECK_CIRCLE, "#16a34a", 13);
         statutLabel.setStyle("-fx-font-size: 13; -fx-text-fill: #2ecc71; -fx-font-weight: 600;");
 
         formGrid.add(dateLabel, 0, row);
@@ -232,13 +225,15 @@ public class ClientProfilView {
         buttonBox.setAlignment(Pos.CENTER_RIGHT);
         buttonBox.setPadding(new Insets(10, 0, 0, 0));
 
-        modifierButton = new Button("✏️ Modifier");
+        modifierButton = new Button("Modifier");
+        UiIcons.apply(modifierButton, FontAwesomeSolid.EDIT, "#ffffff", 14);
         modifierButton.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 25; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
         modifierButton.setOnAction(e -> {
             if (callback != null) callback.onModifier();
         });
 
-        saveButton = new Button("💾 Enregistrer");
+        saveButton = new Button("Enregistrer");
+        UiIcons.apply(saveButton, FontAwesomeSolid.SAVE, "#ffffff", 14);
         saveButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 25; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
         saveButton.setVisible(false);
         saveButton.setOnAction(e -> {
@@ -250,7 +245,8 @@ public class ClientProfilView {
             }
         });
 
-        cancelButton = new Button("❌ Annuler");
+        cancelButton = new Button("Annuler");
+        UiIcons.apply(cancelButton, FontAwesomeSolid.TIMES, "#ffffff", 14);
         cancelButton.setStyle("-fx-background-color: #95a5a6; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 25; -fx-background-radius: 4; -fx-cursor: hand;");
         cancelButton.setVisible(false);
         cancelButton.setOnAction(e -> {
@@ -270,7 +266,8 @@ public class ClientProfilView {
         passwordContainer.setStyle("-fx-background-color: #f8f9fa; -fx-background-radius: 8; -fx-border-color: #e0e5ec; -fx-border-radius: 8; -fx-border-width: 1;");
         passwordContainer.setFillWidth(true);
 
-        Label passwordTitle = new Label("🔒 Changer le mot de passe");
+        Label passwordTitle = new Label("Changer le mot de passe");
+        UiIcons.apply(passwordTitle, FontAwesomeSolid.LOCK, "#2878a5", 15);
         passwordTitle.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         GridPane passwordGrid = new GridPane();
@@ -330,26 +327,27 @@ public class ClientProfilView {
         passwordButtonBox.setSpacing(10);
         passwordButtonBox.setAlignment(Pos.CENTER_RIGHT);
 
-        savePasswordButton = new Button("✅ Changer le mot de passe");
+        savePasswordButton = new Button("Changer le mot de passe");
+        UiIcons.apply(savePasswordButton, FontAwesomeSolid.CHECK, "#ffffff", 14);
         savePasswordButton.setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
         savePasswordButton.setOnAction(e -> {
             if (callback != null) {
-                String current = currentPasswordField.getText().trim();
-                String newPwd = newPasswordField.getText().trim();
-                String confirm = confirmPasswordField.getText().trim();
+                String current = currentPasswordField.getText();
+                String newPwd = newPasswordField.getText();
+                String confirm = confirmPasswordField.getText();
 
-                if (current.isEmpty() || newPwd.isEmpty() || confirm.isEmpty()) {
-                    showPasswordError("⚠️ Tous les champs sont obligatoires !");
+                if (current.isBlank() || newPwd.isBlank() || confirm.isBlank()) {
+                    showPasswordError("Tous les champs sont obligatoires !");
                     return;
                 }
 
                 if (newPwd.length() < 6) {
-                    showPasswordError("⚠️ Le nouveau mot de passe doit contenir au moins 6 caractères !");
+                    showPasswordError("Le nouveau mot de passe doit contenir au moins 6 caractères !");
                     return;
                 }
 
                 if (!newPwd.equals(confirm)) {
-                    showPasswordError("⚠️ Les mots de passe ne correspondent pas !");
+                    showPasswordError("Les mots de passe ne correspondent pas !");
                     return;
                 }
 
@@ -357,7 +355,8 @@ public class ClientProfilView {
             }
         });
 
-        cancelPasswordButton = new Button("❌ Annuler");
+        cancelPasswordButton = new Button("Annuler");
+        UiIcons.apply(cancelPasswordButton, FontAwesomeSolid.TIMES, "#ffffff", 14);
         cancelPasswordButton.setStyle("-fx-background-color: #95a5a6; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand;");
         cancelPasswordButton.setOnAction(e -> clearPasswordFields());
 
@@ -389,26 +388,33 @@ public class ClientProfilView {
             dateInscriptionLabel.setText("---");
         }
 
-        String statut = client.isActif() ? "✅ Actif" : "❌ Inactif";
+        String statut = client.isActif() ? "Actif" : "Inactif";
         String color = client.isActif() ? "#2ecc71" : "#e74c3c";
         statutLabel.setText(statut);
+        UiIcons.apply(statutLabel,
+                client.isActif() ? FontAwesomeSolid.CHECK_CIRCLE : FontAwesomeSolid.TIMES_CIRCLE,
+                client.isActif() ? "#16a34a" : "#64748b", 13);
         statutLabel.setStyle("-fx-font-size: 13; -fx-text-fill: " + color + "; -fx-font-weight: 600;");
     }
 
     public Client getClientFromForm() {
         String nom = nomField.getText().trim();
         String prenom = prenomField.getText().trim();
-        String email = emailField.getText().trim();
+        String email = InputValidator.normalizeEmail(emailField.getText());
         String telephone = telephoneField.getText().trim();
         String adresse = adresseField.getText().trim();
 
         if (nom.isEmpty() || prenom.isEmpty() || email.isEmpty() || telephone.isEmpty()) {
-            showError("⚠️ Les champs Nom, Prénom, Email et Téléphone sont obligatoires !");
+            showError("Les champs Nom, Prénom, Email et Téléphone sont obligatoires !");
             return null;
         }
 
-        if (!email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
-            showError("⚠️ Format d'email invalide !");
+        if (!InputValidator.isValidEmail(email)) {
+            showError("Format d'email invalide !");
+            return null;
+        }
+        if (!InputValidator.isValidPhone(telephone)) {
+            showError("Format de téléphone invalide !");
             return null;
         }
 
@@ -481,7 +487,6 @@ public class ClientProfilView {
     // ===== GETTERS =====
 
     public VBox getRoot() { return root; }
-    public ScrollPane getScrollPane() { return scrollPane; }
     public TextField getNomField() { return nomField; }
     public TextField getPrenomField() { return prenomField; }
     public TextField getEmailField() { return emailField; }

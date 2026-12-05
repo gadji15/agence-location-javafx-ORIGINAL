@@ -221,41 +221,44 @@ public class ReservationDAO {
         String resilierContrat = "UPDATE contratlocation SET statut = 'RESILIE' " +
                 "WHERE idReservation = ? AND statut = 'EN_COURS'";
 
-        Connection conn = DatabaseConnection.getInstance().getConnection();
-        boolean autoCommit = true;
-        try {
-            autoCommit = conn.getAutoCommit();
-            conn.setAutoCommit(false);
+        try (Connection conn = DatabaseConnection.getInstance().getConnection()) {
+            boolean autoCommit = conn.getAutoCommit();
+            try {
+                conn.setAutoCommit(false);
 
-            try (PreparedStatement reservationStmt = conn.prepareStatement(annulerReservation)) {
-                reservationStmt.setInt(1, reservationId);
-                if (reservationStmt.executeUpdate() == 0) {
+                try (PreparedStatement reservationStmt = conn.prepareStatement(annulerReservation)) {
+                    reservationStmt.setInt(1, reservationId);
+                    if (reservationStmt.executeUpdate() == 0) {
+                        conn.rollback();
+                        return false;
+                    }
+                }
+
+                try (PreparedStatement contratStmt = conn.prepareStatement(resilierContrat)) {
+                    contratStmt.setInt(1, reservationId);
+                    contratStmt.executeUpdate();
+                }
+
+                conn.commit();
+                return true;
+            } catch (SQLException e) {
+                try {
                     conn.rollback();
-                    return false;
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                e.printStackTrace();
+                return false;
+            } finally {
+                try {
+                    conn.setAutoCommit(autoCommit);
+                } catch (SQLException e) {
+                    e.printStackTrace();
                 }
             }
-
-            try (PreparedStatement contratStmt = conn.prepareStatement(resilierContrat)) {
-                contratStmt.setInt(1, reservationId);
-                contratStmt.executeUpdate();
-            }
-
-            conn.commit();
-            return true;
         } catch (SQLException e) {
-            try {
-                conn.rollback();
-            } catch (SQLException rollbackError) {
-                e.addSuppressed(rollbackError);
-            }
             e.printStackTrace();
             return false;
-        } finally {
-            try {
-                conn.setAutoCommit(autoCommit);
-            } catch (SQLException e) {
-                e.printStackTrace();
-            }
         }
     }
 

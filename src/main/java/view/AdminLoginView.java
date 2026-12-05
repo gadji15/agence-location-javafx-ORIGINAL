@@ -8,6 +8,8 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 public class AdminLoginView {
 
@@ -82,8 +84,9 @@ public class AdminLoginView {
         logoContainer.getChildren().add(logo);
 
         // Icône admin
-        Label adminIcon = new Label("🔐");
-        adminIcon.setStyle("-fx-font-size: 28; -fx-alignment: center; -fx-padding: 0 0 2 0;");
+        Label adminIcon = new Label();
+        UiIcons.apply(adminIcon, FontAwesomeSolid.USER_SHIELD, "#3498db", 28);
+        adminIcon.setStyle("-fx-alignment: center; -fx-padding: 0 0 2 0;");
 
         // Titre
         Label titleLabel = new Label("Agence Auto");
@@ -104,6 +107,7 @@ public class AdminLoginView {
 
         // Bouton de connexion
         loginButton = new Button("Se connecter");
+        UiIcons.apply(loginButton, FontAwesomeSolid.SIGN_IN_ALT, "#ffffff", 15);
         loginButton.getStyleClass().add("login-button");
         loginButton.setMaxWidth(Double.MAX_VALUE);
         loginButton.setPrefHeight(35);
@@ -115,7 +119,8 @@ public class AdminLoginView {
         errorLabel.setVisible(false);
 
         // Lien vers l'espace client
-        clientLink = new Hyperlink("🔑 Accéder à l'espace client");
+        clientLink = new Hyperlink("Accéder à l'espace client");
+        UiIcons.apply(clientLink, FontAwesomeSolid.USER, "#3498db", 13);
         clientLink.getStyleClass().add("client-link");
         clientLink.setAlignment(Pos.CENTER);
         clientLink.setStyle("-fx-font-size: 11.5; -fx-text-fill: #3498db; -fx-padding: 8 0 0 0;");
@@ -146,7 +151,8 @@ public class AdminLoginView {
         VBox box = new VBox();
         box.setSpacing(3);
 
-        Label label = new Label("📧 Adresse Email");
+        Label label = new Label("Adresse Email");
+        UiIcons.apply(label, FontAwesomeSolid.ENVELOPE, "#64748b", 13);
         label.setStyle("-fx-font-size: 11.5; -fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         emailField = new TextField();
@@ -162,7 +168,8 @@ public class AdminLoginView {
         VBox box = new VBox();
         box.setSpacing(3);
 
-        Label label = new Label("🔒 Mot de passe");
+        Label label = new Label("Mot de passe");
+        UiIcons.apply(label, FontAwesomeSolid.LOCK, "#64748b", 13);
         label.setStyle("-fx-font-size: 11.5; -fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         passwordField = new PasswordField();

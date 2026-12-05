@@ -104,7 +104,7 @@ public class VehiculeController {
         if (marque.isEmpty() || modele.isEmpty() || anneeStr.isEmpty() ||
                 immatriculation.isEmpty() || carburant == null || kilometrageStr.isEmpty() ||
                 prixStr.isEmpty() || statut == null) {
-            view.showError("⚠️ Tous les champs avec * sont obligatoires !");
+            view.showError("Tous les champs avec * sont obligatoires !");
             return;
         }
 
@@ -113,11 +113,11 @@ public class VehiculeController {
         try {
             annee = Integer.parseInt(anneeStr);
             if (annee < 1900 || annee > 2026) {
-                view.showError("⚠️ L'année doit être comprise entre 1900 et 2026 !");
+                view.showError("L'année doit être comprise entre 1900 et 2026 !");
                 return;
             }
         } catch (NumberFormatException e) {
-            view.showError("⚠️ L'année doit être un nombre valide !");
+            view.showError("L'année doit être un nombre valide !");
             return;
         }
 
@@ -126,11 +126,11 @@ public class VehiculeController {
         try {
             kilometrage = Integer.parseInt(kilometrageStr);
             if (kilometrage < 0) {
-                view.showError("⚠️ Le kilométrage ne peut pas être négatif !");
+                view.showError("Le kilométrage ne peut pas être négatif !");
                 return;
             }
         } catch (NumberFormatException e) {
-            view.showError("⚠️ Le kilométrage doit être un nombre valide !");
+            view.showError("Le kilométrage doit être un nombre valide !");
             return;
         }
 
@@ -139,17 +139,17 @@ public class VehiculeController {
         try {
             prix = Double.parseDouble(prixStr);
             if (prix <= 0) {
-                view.showError("⚠️ Le prix journalier doit être supérieur à 0 !");
+                view.showError("Le prix journalier doit être supérieur à 0 !");
                 return;
             }
         } catch (NumberFormatException e) {
-            view.showError("⚠️ Le prix doit être un nombre valide !");
+            view.showError("Le prix doit être un nombre valide !");
             return;
         }
 
         // Validation de l'immatriculation (format: AA-123-AA ou 123-ABC-45)
         if (!immatriculation.matches("^[A-Z0-9\\-]{5,10}$")) {
-            view.showError("⚠️ Format d'immatriculation invalide !\n" +
+            view.showError("Format d'immatriculation invalide !\n" +
                     "Exemples : AB-123-CD, 123-ABC-45");
             return;
         }
@@ -161,7 +161,7 @@ public class VehiculeController {
         if (selected == null) {
             // Ajout d'un nouveau véhicule
             if (vehiculeDAO.immatriculationExists(immatriculation)) {
-                view.showError("⚠️ Cette immatriculation est déjà utilisée !");
+                view.showError("Cette immatriculation est déjà utilisée !");
                 return;
             }
 
@@ -172,16 +172,16 @@ public class VehiculeController {
             );
 
             if (vehiculeDAO.create(newVehicule)) {
-                showSuccess("✅ Véhicule ajouté avec succès !");
+                showSuccess("Véhicule ajouté avec succès !");
                 view.hideForm();
                 loadVehicules();
             } else {
-                view.showError("❌ Erreur lors de l'ajout du véhicule.");
+                view.showError("Erreur lors de l'ajout du véhicule.");
             }
         } else {
             // Modification d'un véhicule existant
             if (vehiculeDAO.immatriculationExistsExcept(immatriculation, selected.getIdVehicule())) {
-                view.showError("⚠️ Cette immatriculation est déjà utilisée par un autre véhicule !");
+                view.showError("Cette immatriculation est déjà utilisée par un autre véhicule !");
                 return;
             }
 
@@ -197,11 +197,11 @@ public class VehiculeController {
             selected.setActif(actif);
 
             if (vehiculeDAO.update(selected)) {
-                showSuccess("✅ Véhicule modifié avec succès !");
+                showSuccess("Véhicule modifié avec succès !");
                 view.hideForm();
                 loadVehicules();
             } else {
-                view.showError("❌ Erreur lors de la modification du véhicule.");
+                view.showError("Erreur lors de la modification du véhicule.");
             }
         }
     }
@@ -214,21 +214,21 @@ public class VehiculeController {
                 vehicule = selected;
                 view.showEditForm(vehicule);
             } else {
-                view.showError("⚠️ Veuillez sélectionner un véhicule dans le tableau !");
+                view.showError("Veuillez sélectionner un véhicule dans le tableau !");
                 return;
             }
         }
 
         // Vérifier si le véhicule est loué
         if ("LOUE".equals(vehicule.getStatut())) {
-            view.showError("⚠️ Ce véhicule est actuellement loué !\n" +
+            view.showError("Ce véhicule est actuellement loué !\n" +
                     "Impossible de supprimer un véhicule en cours de location.");
             return;
         }
 
         String message = vehicule.isActif()
                 ? "Cette action marquera le véhicule comme inactif.\nVoulez-vous continuer ?"
-                : "Ce véhicule est déjà inactif.\nVoulez-vous le supprimer définitivement ?\n\n⚠️ Cette action est irréversible !";
+                : "Ce véhicule est déjà inactif.\nVoulez-vous le supprimer définitivement ?\n\nCette action est irréversible !";
 
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Confirmation de suppression");
@@ -241,12 +241,12 @@ public class VehiculeController {
             if (vehicule.isActif()) {
                 success = vehiculeDAO.delete(vehicule.getIdVehicule());
                 if (success) {
-                    showSuccess("✅ Véhicule désactivé avec succès !");
+                    showSuccess("Véhicule désactivé avec succès !");
                 }
             } else {
                 success = vehiculeDAO.deletePermanently(vehicule.getIdVehicule());
                 if (success) {
-                    showSuccess("✅ Véhicule supprimé définitivement !");
+                    showSuccess("Véhicule supprimé définitivement !");
                 }
             }
 
@@ -257,7 +257,7 @@ public class VehiculeController {
                 view.showError("Suppression définitive refusée : ce véhicule est lié à une réservation. " +
                         "Gardez-le inactif pour préserver l'historique.");
             } else {
-                view.showError("❌ Erreur lors de la suppression.");
+                view.showError("Erreur lors de la suppression.");
             }
         }
     }

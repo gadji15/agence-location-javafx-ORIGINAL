@@ -8,6 +8,8 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 public class ClientLoginView {
 
@@ -108,8 +110,9 @@ public class ClientLoginView {
         logoContainer.getChildren().add(logo);
 
         // Icône client
-        Label clientIcon = new Label("👤");
-        clientIcon.setStyle("-fx-font-size: 28; -fx-alignment: center; -fx-padding: 0 0 2 0;");
+        Label clientIcon = new Label();
+        UiIcons.apply(clientIcon, FontAwesomeSolid.USER_CIRCLE, "#2ecc71", 28);
+        clientIcon.setStyle("-fx-alignment: center; -fx-padding: 0 0 2 0;");
 
         // Titre
         Label titleLabel = new Label("Agence Auto");
@@ -130,6 +133,7 @@ public class ClientLoginView {
 
         // Bouton de connexion
         loginButton = new Button("Se connecter");
+        UiIcons.apply(loginButton, FontAwesomeSolid.SIGN_IN_ALT, "#ffffff", 15);
         loginButton.setStyle("-fx-pref-height: 35; -fx-background-color: #2ecc71; -fx-background-radius: 6; -fx-text-fill: white; -fx-font-size: 14; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 0 20 0 20;");
         loginButton.setMaxWidth(Double.MAX_VALUE);
         loginButton.setPrefHeight(35);
@@ -141,11 +145,13 @@ public class ClientLoginView {
         errorLabel.setVisible(false);
 
         // Lien vers l'inscription
-        registerLink = new Hyperlink("📝 Créer un compte");
+        registerLink = new Hyperlink("Créer un compte");
+        UiIcons.apply(registerLink, FontAwesomeSolid.USER_PLUS, "#2ecc71", 13);
         registerLink.setStyle("-fx-font-size: 11.5; -fx-text-fill: #2ecc71; -fx-padding: 5 0 0 0; -fx-alignment: center;");
 
         // Lien vers l'espace admin
-        adminLink = new Hyperlink("🔑 Accéder à l'espace administrateur");
+        adminLink = new Hyperlink("Accéder à l'espace administrateur");
+        UiIcons.apply(adminLink, FontAwesomeSolid.USER_SHIELD, "#3498db", 13);
         adminLink.setStyle("-fx-font-size: 11.5; -fx-text-fill: #3498db; -fx-padding: 5 0 0 0; -fx-alignment: center;");
 
         // Pied de page
@@ -175,7 +181,8 @@ public class ClientLoginView {
         VBox box = new VBox();
         box.setSpacing(3);
 
-        Label label = new Label("📧 Adresse Email");
+        Label label = new Label("Adresse Email");
+        UiIcons.apply(label, FontAwesomeSolid.ENVELOPE, "#64748b", 13);
         label.setStyle("-fx-font-size: 11.5; -fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         emailField = new TextField();
@@ -191,7 +198,8 @@ public class ClientLoginView {
         VBox box = new VBox();
         box.setSpacing(3);
 
-        Label label = new Label("🔒 Mot de passe");
+        Label label = new Label("Mot de passe");
+        UiIcons.apply(label, FontAwesomeSolid.LOCK, "#64748b", 13);
         label.setStyle("-fx-font-size: 11.5; -fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         passwordField = new PasswordField();

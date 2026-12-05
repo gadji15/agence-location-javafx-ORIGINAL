@@ -63,7 +63,7 @@ public class ParkingController {
 
         // Validation
         if (nom.isEmpty() || adresse.isEmpty() || capaciteStr.isEmpty()) {
-            view.showError("⚠️ Tous les champs sont obligatoires !");
+            view.showError("Tous les champs sont obligatoires !");
             return;
         }
 
@@ -71,11 +71,11 @@ public class ParkingController {
         try {
             capacite = Integer.parseInt(capaciteStr);
             if (capacite <= 0) {
-                view.showError("⚠️ La capacité doit être supérieure à 0 !");
+                view.showError("La capacité doit être supérieure à 0 !");
                 return;
             }
         } catch (NumberFormatException e) {
-            view.showError("⚠️ La capacité doit être un nombre valide !");
+            view.showError("La capacité doit être un nombre valide !");
             return;
         }
 
@@ -86,23 +86,23 @@ public class ParkingController {
         if (selected == null) {
             // Ajout
             if (parkingDAO.nomExists(nom)) {
-                view.showError("⚠️ Un parking avec ce nom existe déjà !");
+                view.showError("Un parking avec ce nom existe déjà !");
                 return;
             }
 
             Parking newParking = new Parking(nom, adresse, capacite, actif);
 
             if (parkingDAO.create(newParking)) {
-                showSuccess("✅ Parking ajouté avec succès !");
+                showSuccess("Parking ajouté avec succès !");
                 view.hideForm();
                 loadParkings();
             } else {
-                view.showError("❌ Erreur lors de l'ajout du parking.");
+                view.showError("Erreur lors de l'ajout du parking.");
             }
         } else {
             // Modification
             if (parkingDAO.nomExistsExcept(nom, selected.getIdParking())) {
-                view.showError("⚠️ Un parking avec ce nom existe déjà !");
+                view.showError("Un parking avec ce nom existe déjà !");
                 return;
             }
 
@@ -112,11 +112,11 @@ public class ParkingController {
             selected.setActif(actif);
 
             if (parkingDAO.update(selected)) {
-                showSuccess("✅ Parking modifié avec succès !");
+                showSuccess("Parking modifié avec succès !");
                 view.hideForm();
                 loadParkings();
             } else {
-                view.showError("❌ Erreur lors de la modification du parking.");
+                view.showError("Erreur lors de la modification du parking.");
             }
         }
     }
@@ -129,7 +129,7 @@ public class ParkingController {
                 parking = selected;
                 view.showEditForm(parking);
             } else {
-                view.showError("⚠️ Veuillez sélectionner un parking dans le tableau !");
+                view.showError("Veuillez sélectionner un parking dans le tableau !");
                 return;
             }
         }
@@ -139,7 +139,7 @@ public class ParkingController {
 
         String message = parking.isActif()
                 ? "Cette action marquera le parking comme inactif.\nVoulez-vous continuer ?"
-                : "Ce parking est déjà inactif.\nVoulez-vous le supprimer définitivement ?\n\n⚠️ Cette action est irréversible !";
+                : "Ce parking est déjà inactif.\nVoulez-vous le supprimer définitivement ?\n\nCette action est irréversible !";
 
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Confirmation de suppression");
@@ -152,12 +152,12 @@ public class ParkingController {
             if (parking.isActif()) {
                 success = parkingDAO.delete(parking.getIdParking());
                 if (success) {
-                    showSuccess("✅ Parking désactivé avec succès !");
+                    showSuccess("Parking désactivé avec succès !");
                 }
             } else {
                 success = parkingDAO.deletePermanently(parking.getIdParking());
                 if (success) {
-                    showSuccess("✅ Parking supprimé définitivement !");
+                    showSuccess("Parking supprimé définitivement !");
                 }
             }
 
@@ -165,7 +165,7 @@ public class ParkingController {
                 view.hideForm();
                 loadParkings();
             } else {
-                view.showError("❌ Erreur lors de la suppression.");
+                view.showError("Erreur lors de la suppression.");
             }
         }
     }

@@ -18,7 +18,6 @@ import java.util.Map;
 public class StatistiqueView {
 
     private VBox root;
-    private ScrollPane scrollPane;
     private VBox contentContainer;
 
     // Filtres
@@ -49,13 +48,6 @@ public class StatistiqueView {
         root.setPadding(new Insets(10));
         root.setFillWidth(true);
 
-        scrollPane = new ScrollPane();
-        scrollPane.setFitToWidth(true);
-        scrollPane.setFitToHeight(true);
-        scrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
-        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-
         contentContainer = new VBox();
         contentContainer.setSpacing(20);
         contentContainer.setPadding(new Insets(10));
@@ -67,7 +59,7 @@ public class StatistiqueView {
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // Barre de filtres
-        HBox filterBar = createFilterBar();
+        FlowPane filterBar = createFilterBar();
         dataStatusLabel = new Label();
         dataStatusLabel.setWrapText(true);
         dataStatusLabel.setStyle("-fx-text-fill: #b42318; -fx-font-weight: bold;");
@@ -101,14 +93,15 @@ public class StatistiqueView {
                 topClientsSection
         );
 
-        scrollPane.setContent(contentContainer);
-        root.getChildren().add(scrollPane);
-        VBox.setVgrow(scrollPane, Priority.ALWAYS);
+        root.getChildren().add(contentContainer);
+        VBox.setVgrow(contentContainer, Priority.ALWAYS);
     }
 
-    private HBox createFilterBar() {
-        HBox filterBar = new HBox();
-        filterBar.setSpacing(15);
+    private FlowPane createFilterBar() {
+        FlowPane filterBar = new FlowPane();
+        filterBar.setMaxWidth(Double.MAX_VALUE);
+        filterBar.setHgap(15);
+        filterBar.setVgap(8);
         filterBar.setAlignment(Pos.CENTER_LEFT);
         filterBar.setPadding(new Insets(5, 0, 10, 0));
 
@@ -138,15 +131,12 @@ public class StatistiqueView {
         moisComboBox.setPrefWidth(120);
         moisComboBox.getStyleClass().add("input-field");
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
         actualiserButton = new Button("Actualiser");
         actualiserButton.setGraphic(icon(FontAwesomeSolid.SYNC_ALT, "#ffffff", 13));
         actualiserButton.getStyleClass().add("action-button");
         actualiserButton.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
 
-        filterBar.getChildren().addAll(filterLabel, anneeLabel, anneeComboBox, moisLabel, moisComboBox, spacer, actualiserButton);
+        filterBar.getChildren().addAll(filterLabel, anneeLabel, anneeComboBox, moisLabel, moisComboBox, actualiserButton);
         return filterBar;
     }
 
@@ -209,7 +199,7 @@ public class StatistiqueView {
         monthlyChart = new BarChart<>(xAxis, yAxis);
         monthlyChart.setTitle("Réservations par mois");
         monthlyChart.setPrefHeight(300);
-        monthlyChart.setPrefWidth(800);
+        monthlyChart.setMaxWidth(Double.MAX_VALUE);
         monthlyChart.setLegendVisible(true);
         monthlyChart.setAnimated(false);
 
@@ -231,7 +221,7 @@ public class StatistiqueView {
         statusPieChart = new PieChart();
         statusPieChart.setTitle("Statut des réservations");
         statusPieChart.setPrefHeight(300);
-        statusPieChart.setPrefWidth(400);
+        statusPieChart.setMaxWidth(Double.MAX_VALUE);
         statusPieChart.setLabelsVisible(true);
         statusPieChart.setClockwise(true);
         statusPieChart.setAnimated(false);

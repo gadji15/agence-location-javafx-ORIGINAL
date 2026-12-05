@@ -7,6 +7,8 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import model.Vehicule;
 import utils.FormatUtil;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.util.List;
 
@@ -53,11 +55,12 @@ public class ClientVehiculeView {
         root.setPadding(new Insets(10));
 
         // Titre
-        Label titleLabel = new Label("🚗 Véhicules disponibles");
+        Label titleLabel = new Label("Véhicules disponibles");
+        UiIcons.apply(titleLabel, FontAwesomeSolid.CAR, "#2878a5", 18);
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // Barre de recherche
-        HBox searchBar = createSearchBar();
+        FlowPane searchBar = createSearchBar();
 
         // Tableau des véhicules
         createTable();
@@ -76,13 +79,16 @@ public class ClientVehiculeView {
         VBox.setVgrow(vehiculeTable, Priority.ALWAYS);
     }
 
-    private HBox createSearchBar() {
-        HBox searchBar = new HBox();
-        searchBar.setSpacing(10);
+    private FlowPane createSearchBar() {
+        FlowPane searchBar = new FlowPane();
+        searchBar.setMaxWidth(Double.MAX_VALUE);
+        searchBar.setHgap(10);
+        searchBar.setVgap(8);
         searchBar.setAlignment(Pos.CENTER_LEFT);
         searchBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label searchLabel = new Label("🔍 Rechercher :");
+        Label searchLabel = new Label("Rechercher :");
+        UiIcons.apply(searchLabel, FontAwesomeSolid.SEARCH, "#64748b", 14);
         searchLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         searchField = new TextField();
@@ -91,18 +97,20 @@ public class ClientVehiculeView {
         searchField.getStyleClass().add("input-field");
 
         searchButton = new Button("Rechercher");
+        UiIcons.apply(searchButton, FontAwesomeSolid.SEARCH, "#ffffff", 14);
         searchButton.getStyleClass().add("action-button");
         searchButton.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; " +
                 "-fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
-        refreshButton = new Button("🔄 Rafraîchir");
+        refreshButton = new Button("Rafraîchir");
+        UiIcons.apply(refreshButton, FontAwesomeSolid.SYNC_ALT, "#ffffff", 14);
         refreshButton.getStyleClass().add("action-button");
         refreshButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; " +
                 "-fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
         // Filtre par statut
         Label filterLabel = new Label("Filtrer :");
-        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
+        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         statutFilterComboBox = new ComboBox<>();
         statutFilterComboBox.getItems().addAll("Tous", "DISPONIBLE", "RESERVE", "LOUE", "MAINTENANCE", "NETTOYAGE");
@@ -110,11 +118,8 @@ public class ClientVehiculeView {
         statutFilterComboBox.setPrefWidth(120);
         statutFilterComboBox.getStyleClass().add("input-field");
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
         searchBar.getChildren().addAll(searchLabel, searchField, searchButton, refreshButton,
-                filterLabel, statutFilterComboBox, spacer);
+                filterLabel, statutFilterComboBox);
         return searchBar;
     }
 
@@ -172,30 +177,28 @@ public class ClientVehiculeView {
 
         // Colonne Statut
         colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().getStatut();
-            String emoji = switch (statut) {
-                case "DISPONIBLE" -> "✅";
-                case "LOUE" -> "🔴";
-                case "MAINTENANCE" -> "🟡";
-                case "NETTOYAGE" -> "🔵";
-                case "RESERVE" -> "🟣";
-                default -> "⚪";
-            };
-            return new SimpleStringProperty(emoji + " " + statut);
+        colStatut.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatut()));
+        colStatut.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String statut, boolean empty) {
+                super.updateItem(statut, empty);
+                setText(null);
+                setGraphic(empty ? null : UiIcons.vehicleStatus(statut));
+            }
         });
-        colStatut.setPrefWidth(120);
+        colStatut.setPrefWidth(140);
 
         // Colonne Actions
         colActions = new TableColumn<>("Actions");
         colActions.setPrefWidth(150);
         colActions.setCellFactory(param -> new TableCell<Vehicule, Void>() {
-            private final Button reserverBtn = new Button("📅 Réserver");
+            private final Button reserverBtn = new Button("Réserver");
             private final HBox actionBox = new HBox(5, reserverBtn);
 
             {
                 reserverBtn.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; " +
                         "-fx-cursor: hand; -fx-padding: 4 12; -fx-background-radius: 3; -fx-font-size: 11;");
+                UiIcons.apply(reserverBtn, FontAwesomeSolid.CALENDAR_PLUS, "#ffffff", 13);
                 actionBox.setAlignment(Pos.CENTER);
             }
 
@@ -236,22 +239,26 @@ public class ClientVehiculeView {
         statsBar.setAlignment(Pos.CENTER_LEFT);
         statsBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label statsLabel = new Label("📊 Statistiques :");
+        Label statsLabel = new Label("Statistiques :");
+        UiIcons.apply(statsLabel, FontAwesomeSolid.CHART_BAR, "#2878a5", 15);
         statsLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         Label totalLabel = new Label("Total: 0");
         totalLabel.setStyle("-fx-text-fill: #2c3e50;");
         totalLabel.setId("totalLabel");
 
-        Label disponibleLabel = new Label("✅ Disponibles: 0");
+        Label disponibleLabel = new Label("Disponibles: 0");
+        UiIcons.apply(disponibleLabel, FontAwesomeSolid.CHECK_CIRCLE, "#16a34a", 13);
         disponibleLabel.setStyle("-fx-text-fill: #2ecc71;");
         disponibleLabel.setId("disponibleLabel");
 
-        Label loueLabel = new Label("🔴 Loués: 0");
+        Label loueLabel = new Label("Loués: 0");
+        UiIcons.apply(loueLabel, FontAwesomeSolid.CAR, "#dc2626", 13);
         loueLabel.setStyle("-fx-text-fill: #e74c3c;");
         loueLabel.setId("loueLabel");
 
-        Label maintenanceLabel = new Label("🟡 Maintenance: 0");
+        Label maintenanceLabel = new Label("Maintenance: 0");
+        UiIcons.apply(maintenanceLabel, FontAwesomeSolid.WRENCH, "#d97706", 13);
         maintenanceLabel.setStyle("-fx-text-fill: #f39c12;");
         maintenanceLabel.setId("maintenanceLabel");
 
@@ -278,9 +285,9 @@ public class ClientVehiculeView {
                 if (id != null) {
                     switch (id) {
                         case "totalLabel" -> label.setText("Total: " + total);
-                        case "disponibleLabel" -> label.setText("✅ Disponibles: " + disponibles);
-                        case "loueLabel" -> label.setText("🔴 Loués: " + loues);
-                        case "maintenanceLabel" -> label.setText("🟡 Maintenance: " + maintenance);
+                        case "disponibleLabel" -> label.setText("Disponibles: " + disponibles);
+                        case "loueLabel" -> label.setText("Loués: " + loues);
+                        case "maintenanceLabel" -> label.setText("Maintenance: " + maintenance);
                     }
                 }
             }

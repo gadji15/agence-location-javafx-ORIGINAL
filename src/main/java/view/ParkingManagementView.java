@@ -5,6 +5,8 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import model.Parking;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.util.List;
 
@@ -61,11 +63,12 @@ public class ParkingManagementView {
         root.setPadding(new Insets(10));
 
         // Titre
-        Label titleLabel = new Label("🅿️ Gestion des Parkings");
+        Label titleLabel = new Label("Gestion des Parkings");
+        UiIcons.apply(titleLabel, FontAwesomeSolid.PARKING, "#2878a5", 18);
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // Barre de recherche
-        HBox searchBar = createSearchBar();
+        FlowPane searchBar = createSearchBar();
 
         // Tableau des parkings
         createTable();
@@ -89,13 +92,16 @@ public class ParkingManagementView {
         VBox.setVgrow(parkingTable, Priority.ALWAYS);
     }
 
-    private HBox createSearchBar() {
-        HBox searchBar = new HBox();
-        searchBar.setSpacing(10);
+    private FlowPane createSearchBar() {
+        FlowPane searchBar = new FlowPane();
+        searchBar.setMaxWidth(Double.MAX_VALUE);
+        searchBar.setHgap(10);
+        searchBar.setVgap(8);
         searchBar.setAlignment(Pos.CENTER_LEFT);
         searchBar.setPadding(new Insets(5, 0, 5, 0));
 
-        Label searchLabel = new Label("🔍 Rechercher :");
+        Label searchLabel = new Label("Rechercher :");
+        UiIcons.apply(searchLabel, FontAwesomeSolid.SEARCH, "#64748b", 14);
         searchLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         searchField = new TextField();
@@ -104,22 +110,22 @@ public class ParkingManagementView {
         searchField.getStyleClass().add("input-field");
 
         searchButton = new Button("Rechercher");
+        UiIcons.apply(searchButton, FontAwesomeSolid.SEARCH, "#ffffff", 14);
         searchButton.getStyleClass().add("action-button");
         searchButton.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
-        refreshButton = new Button("🔄 Rafraîchir");
+        refreshButton = new Button("Rafraîchir");
+        UiIcons.apply(refreshButton, FontAwesomeSolid.SYNC_ALT, "#ffffff", 14);
         refreshButton.getStyleClass().add("action-button");
         refreshButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        Button addButton = new Button("➕ Ajouter un parking");
+        Button addButton = new Button("Ajouter un parking");
+        UiIcons.apply(addButton, FontAwesomeSolid.PLUS, "#ffffff", 14);
         addButton.getStyleClass().add("action-button");
         addButton.setStyle("-fx-background-color: #2980b9; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
         addButton.setOnAction(e -> showAddForm());
 
-        searchBar.getChildren().addAll(searchLabel, searchField, searchButton, refreshButton, spacer, addButton);
+        searchBar.getChildren().addAll(searchLabel, searchField, searchButton, refreshButton, addButton);
         return searchBar;
     }
 
@@ -158,23 +164,36 @@ public class ParkingManagementView {
 
         // Colonne Statut
         colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().isActif() ? "✅ Actif" : "❌ Inactif";
-            return new SimpleStringProperty(statut);
+        colStatut.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().isActif() ? "Actif" : "Inactif"));
+        colStatut.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String statut, boolean empty) {
+                super.updateItem(statut, empty);
+                setText(null);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    Parking parking = getTableView().getItems().get(getIndex());
+                    setGraphic(UiIcons.activeStatus(parking.isActif()));
+                }
+            }
         });
-        colStatut.setPrefWidth(100);
+        colStatut.setPrefWidth(110);
 
         // Colonne Actions
         colActions = new TableColumn<>("Actions");
         colActions.setPrefWidth(220);
         colActions.setCellFactory(param -> new TableCell<Parking, Void>() {
-            private final Button editBtn = new Button("✏️ Modifier");
-            private final Button deleteBtn = new Button("🗑️ Supprimer");
+            private final Button editBtn = new Button("Modifier");
+            private final Button deleteBtn = new Button("Supprimer");
             private final HBox actionBox = new HBox(8, editBtn, deleteBtn);
 
             {
                 editBtn.setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 4 12; -fx-background-radius: 3; -fx-font-size: 11;");
                 deleteBtn.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 4 12; -fx-background-radius: 3; -fx-font-size: 11;");
+                UiIcons.apply(editBtn, FontAwesomeSolid.EDIT, "#ffffff", 13);
+                UiIcons.apply(deleteBtn, FontAwesomeSolid.TRASH_ALT, "#ffffff", 13);
                 actionBox.setAlignment(Pos.CENTER);
             }
 
@@ -223,6 +242,7 @@ public class ParkingManagementView {
 
         // Titre du formulaire
         formTitleLabel = new Label("Nouveau parking");
+        UiIcons.apply(formTitleLabel, FontAwesomeSolid.PLUS, "#2878a5", 16);
         formTitleLabel.setStyle("-fx-font-size: 16; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // Grille du formulaire
@@ -285,16 +305,19 @@ public class ParkingManagementView {
         buttonBox.setSpacing(10);
         buttonBox.setAlignment(Pos.CENTER_RIGHT);
 
-        saveButton = new Button("💾 Enregistrer");
+        saveButton = new Button("Enregistrer");
+        UiIcons.apply(saveButton, FontAwesomeSolid.SAVE, "#ffffff", 14);
         saveButton.getStyleClass().add("action-button");
         saveButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 25; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
 
-        cancelButton = new Button("❌ Annuler");
+        cancelButton = new Button("Annuler");
+        UiIcons.apply(cancelButton, FontAwesomeSolid.TIMES, "#ffffff", 14);
         cancelButton.getStyleClass().add("action-button");
         cancelButton.setStyle("-fx-background-color: #95a5a6; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 25; -fx-background-radius: 4; -fx-cursor: hand;");
         cancelButton.setOnAction(e -> hideForm());
 
-        deleteButton = new Button("🗑️ Supprimer définitivement");
+        deleteButton = new Button("Supprimer définitivement");
+        UiIcons.apply(deleteButton, FontAwesomeSolid.TRASH_ALT, "#ffffff", 14);
         deleteButton.getStyleClass().add("action-button");
         deleteButton.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
         deleteButton.setVisible(false);
@@ -308,7 +331,8 @@ public class ParkingManagementView {
 
     public void showAddForm() {
         clearForm();
-        formTitleLabel.setText("➕ Nouveau parking");
+        formTitleLabel.setText("Nouveau parking");
+        UiIcons.apply(formTitleLabel, FontAwesomeSolid.PLUS, "#2878a5", 16);
         selectedParking = null;
         deleteButton.setVisible(false);
         showForm();
@@ -318,7 +342,8 @@ public class ParkingManagementView {
         if (parking == null) return;
 
         selectedParking = parking;
-        formTitleLabel.setText("✏️ Modifier le parking #" + parking.getIdParking());
+        formTitleLabel.setText("Modifier le parking #" + parking.getIdParking());
+        UiIcons.apply(formTitleLabel, FontAwesomeSolid.EDIT, "#2878a5", 16);
 
         nomField.setText(parking.getNom());
         adresseField.setText(parking.getAdresse());

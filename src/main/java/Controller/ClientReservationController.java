@@ -146,35 +146,35 @@ public class ClientReservationController {
         Parking parkingRetour = view.getLieuRetourComboBox().getValue();
 
         if (selectedVehicule == null) {
-            view.showFormError("⚠️ Veuillez sélectionner un véhicule !");
+            view.showFormError("Veuillez sélectionner un véhicule !");
             return;
         }
 
         if (dateDebut == null || dateFin == null) {
-            view.showFormError("⚠️ Veuillez sélectionner les dates !");
+            view.showFormError("Veuillez sélectionner les dates !");
             return;
         }
 
         if (dateFin.isBefore(dateDebut) || dateFin.isEqual(dateDebut)) {
-            view.showFormError("⚠️ La date de fin doit être postérieure à la date de début !");
+            view.showFormError("La date de fin doit être postérieure à la date de début !");
             return;
         }
 
         // ===== VÉRIFICATION DES PARKINGS =====
         if (parkingPrise == null) {
-            view.showFormError("⚠️ Veuillez sélectionner un lieu de prise en charge !");
+            view.showFormError("Veuillez sélectionner un lieu de prise en charge !");
             return;
         }
 
         if (parkingRetour == null) {
-            view.showFormError("⚠️ Veuillez sélectionner un lieu de retour !");
+            view.showFormError("Veuillez sélectionner un lieu de retour !");
             return;
         }
 
         view.clearFormError();
 
         if (!reservationDAO.isVehiculeAvailable(selectedVehicule.getIdVehicule(), dateDebut, dateFin)) {
-            view.showFormError("⚠️ Ce véhicule n'est pas disponible pour cette période !");
+            view.showFormError("Ce véhicule n'est pas disponible pour cette période !");
             return;
         }
 
@@ -205,7 +205,7 @@ public class ClientReservationController {
             loadReservations();
             loadVehicules();
         } else {
-            view.showFormError("❌ Erreur lors de la création de la réservation.");
+            view.showFormError("Erreur lors de la création de la réservation.");
         }
     }
 
@@ -232,7 +232,7 @@ public class ClientReservationController {
         if (reservation == null) return;
 
         if (!peutEtreAnnulee(reservation)) {
-            NotificationManager.showError("❌ Impossible",
+            NotificationManager.showError("Impossible",
                     "Cette réservation ne peut plus être annulée.\n" +
                             "Statut : " + reservation.getStatut());
             return;
@@ -254,7 +254,7 @@ public class ClientReservationController {
                 loadReservations();
                 loadVehicules();
             } else {
-                view.showError("❌ Erreur lors de l'annulation de la réservation.");
+                view.showError("Erreur lors de l'annulation de la réservation.");
             }
         }
     }

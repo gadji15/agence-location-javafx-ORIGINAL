@@ -7,6 +7,8 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import model.Facture;
 import utils.FormatUtil;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -55,11 +57,12 @@ public class ClientFactureView {
         root.setPadding(new Insets(10));
 
         // Titre
-        Label titleLabel = new Label("💰 Mes Factures");
+        Label titleLabel = new Label("Mes Factures");
+        UiIcons.apply(titleLabel, FontAwesomeSolid.FILE_INVOICE, "#2878a5", 18);
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // Barre de recherche
-        HBox searchBar = createSearchBar();
+        FlowPane searchBar = createSearchBar();
 
         // Tableau des factures
         createTable();
@@ -78,13 +81,16 @@ public class ClientFactureView {
         VBox.setVgrow(factureTable, Priority.ALWAYS);
     }
 
-    private HBox createSearchBar() {
-        HBox searchBar = new HBox();
-        searchBar.setSpacing(10);
+    private FlowPane createSearchBar() {
+        FlowPane searchBar = new FlowPane();
+        searchBar.setMaxWidth(Double.MAX_VALUE);
+        searchBar.setHgap(10);
+        searchBar.setVgap(8);
         searchBar.setAlignment(Pos.CENTER_LEFT);
         searchBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label searchLabel = new Label("🔍 Rechercher :");
+        Label searchLabel = new Label("Rechercher :");
+        UiIcons.apply(searchLabel, FontAwesomeSolid.SEARCH, "#64748b", 14);
         searchLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         searchField = new TextField();
@@ -93,16 +99,18 @@ public class ClientFactureView {
         searchField.getStyleClass().add("input-field");
 
         searchButton = new Button("Rechercher");
+        UiIcons.apply(searchButton, FontAwesomeSolid.SEARCH, "#ffffff", 14);
         searchButton.getStyleClass().add("action-button");
         searchButton.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
-        refreshButton = new Button("🔄 Rafraîchir");
+        refreshButton = new Button("Rafraîchir");
+        UiIcons.apply(refreshButton, FontAwesomeSolid.SYNC_ALT, "#ffffff", 14);
         refreshButton.getStyleClass().add("action-button");
         refreshButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand;");
 
         // Filtre par statut
         Label filterLabel = new Label("Filtrer :");
-        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e; -fx-padding: 0 0 0 15;");
+        filterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         statutFilterComboBox = new ComboBox<>();
         statutFilterComboBox.getItems().addAll(
@@ -112,11 +120,8 @@ public class ClientFactureView {
         statutFilterComboBox.setPrefWidth(140);
         statutFilterComboBox.getStyleClass().add("input-field");
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
         searchBar.getChildren().addAll(searchLabel, searchField, searchButton, refreshButton,
-                filterLabel, statutFilterComboBox, spacer);
+                filterLabel, statutFilterComboBox);
         return searchBar;
     }
 
@@ -158,14 +163,21 @@ public class ClientFactureView {
 
         // Colonne Statut
         colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            Facture facture = data.getValue();
-            String emoji = Facture.STATUT_PAYEE.equals(facture.getStatut())
-                    ? "✅ PAYÉE"
-                    : facture.isPartiellementPayee() ? "🟠 PARTIELLE" : "❌ NON PAYÉE";
-            return new SimpleStringProperty(emoji);
+        colStatut.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatut()));
+        colStatut.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String statut, boolean empty) {
+                super.updateItem(statut, empty);
+                setText(null);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    Facture facture = getTableView().getItems().get(getIndex());
+                    setGraphic(UiIcons.invoiceStatus(facture));
+                }
+            }
         });
-        colStatut.setPrefWidth(110);
+        colStatut.setPrefWidth(130);
 
         // Colonne Date paiement
         colDatePaiement = new TableColumn<>("Payée le");
@@ -181,11 +193,12 @@ public class ClientFactureView {
         colActions = new TableColumn<>("Actions");
         colActions.setPrefWidth(150);
         colActions.setCellFactory(param -> new TableCell<Facture, Void>() {
-            private final Button pdfBtn = new Button("📄 PDF");
+            private final Button pdfBtn = new Button("PDF");
             private final HBox actionBox = new HBox(5, pdfBtn);
 
             {
                 pdfBtn.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 4 12; -fx-background-radius: 3; -fx-font-size: 11;");
+                UiIcons.apply(pdfBtn, FontAwesomeSolid.FILE_PDF, "#ffffff", 14);
                 actionBox.setAlignment(Pos.CENTER);
             }
 
@@ -218,18 +231,21 @@ public class ClientFactureView {
         statsBar.setAlignment(Pos.CENTER_LEFT);
         statsBar.setPadding(new Insets(5, 0, 10, 0));
 
-        Label statsLabel = new Label("📊 Mes statistiques :");
+        Label statsLabel = new Label("Mes statistiques :");
+        UiIcons.apply(statsLabel, FontAwesomeSolid.CHART_BAR, "#2878a5", 15);
         statsLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
 
         Label totalLabel = new Label("Total: 0");
         totalLabel.setStyle("-fx-text-fill: #2c3e50;");
         totalLabel.setId("totalLabel");
 
-        Label payeeLabel = new Label("✅ Payées: 0");
+        Label payeeLabel = new Label("Payées: 0");
+        UiIcons.apply(payeeLabel, FontAwesomeSolid.CHECK_CIRCLE, "#16a34a", 13);
         payeeLabel.setStyle("-fx-text-fill: #2ecc71;");
         payeeLabel.setId("payeeLabel");
 
-        Label impayeeLabel = new Label("💳 À régler: 0");
+        Label impayeeLabel = new Label("À régler: 0");
+        UiIcons.apply(impayeeLabel, FontAwesomeSolid.EXCLAMATION_TRIANGLE, "#dc2626", 13);
         impayeeLabel.setStyle("-fx-text-fill: #e74c3c;");
         impayeeLabel.setId("impayeeLabel");
 
@@ -256,8 +272,8 @@ public class ClientFactureView {
                 if (id != null) {
                     switch (id) {
                         case "totalLabel" -> label.setText("Total: " + total);
-                        case "payeeLabel" -> label.setText("✅ Payées: " + payees);
-                        case "impayeeLabel" -> label.setText("💳 À régler: " + impayees);
+                        case "payeeLabel" -> label.setText("Payées: " + payees);
+                        case "impayeeLabel" -> label.setText("À régler: " + impayees);
                     }
                 }
             }

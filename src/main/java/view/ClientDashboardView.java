@@ -6,13 +6,14 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import model.*;
 import utils.FormatUtil;
 import utils.SessionManager;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -83,14 +84,10 @@ public class ClientDashboardView {
     private Label totalSanctionsLabel;
 
     // Tableaux
-    private TableView<Reservation> reservationTable;
-    private TableView<Contrat> contratTable;
-    private TableView<Facture> factureTable;
     private TableView<DossierSuivi> dossierSuiviTable;
 
     // Formatteur de date
     private DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    private DateTimeFormatter dateFormatterShort = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public ClientDashboardView(Stage stage) {
         this.stage = stage;
@@ -114,16 +111,15 @@ public class ClientDashboardView {
 
         mainScrollPane = new ScrollPane();
         mainScrollPane.setFitToWidth(true);
-        mainScrollPane.setFitToHeight(true);
+        mainScrollPane.setFitToHeight(false);
         mainScrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent; -fx-border-color: transparent;");
         mainScrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         mainScrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
 
         VBox mainContent = createMainContent();
-        mainScrollPane.setContent(mainContent);
 
         root.setLeft(sidebar);
-        root.setCenter(mainScrollPane);
+        root.setCenter(mainContent);
 
         scene = new Scene(root, 1100, 700);
 
@@ -174,13 +170,13 @@ public class ClientDashboardView {
         menuContainer.getStyleClass().add("sidebar-menu");
         menuContainer.setSpacing(1);
 
-        menuAccueil = createMenuItem("🏠", "Accueil", true);
-        menuReservations = createMenuItem("📅", "Mes Réservations", false);
-        menuVehicules = createMenuItem("🚗", "Véhicules", false);
-        menuContrats = createMenuItem("📄", "Mes Contrats", false);
-        menuFactures = createMenuItem("💰", "Mes Factures", false);
-        menuSanctions = createMenuItem("⚖️", "Mes Sanctions", false);
-        menuProfil = createMenuItem("👤", "Mon Profil", false);
+        menuAccueil = createMenuItem(FontAwesomeSolid.HOME, "Accueil", true);
+        menuReservations = createMenuItem(FontAwesomeSolid.CALENDAR_ALT, "Mes Réservations", false);
+        menuVehicules = createMenuItem(FontAwesomeSolid.CAR, "Véhicules", false);
+        menuContrats = createMenuItem(FontAwesomeSolid.FILE_CONTRACT, "Mes Contrats", false);
+        menuFactures = createMenuItem(FontAwesomeSolid.FILE_INVOICE, "Mes Factures", false);
+        menuSanctions = createMenuItem(FontAwesomeSolid.GAVEL, "Mes Sanctions", false);
+        menuProfil = createMenuItem(FontAwesomeSolid.USER, "Mon Profil", false);
 
         menuContainer.getChildren().addAll(
                 menuAccueil,
@@ -204,25 +200,7 @@ public class ClientDashboardView {
         header.setAlignment(Pos.CENTER);
         header.setSpacing(5);
 
-        ImageView userIcon = new ImageView();
-        try {
-            java.io.InputStream inputStream = getClass().getResourceAsStream("/images/user-icon.png");
-            if (inputStream != null) {
-                Image image = new Image(inputStream);
-                userIcon.setImage(image);
-                userIcon.setFitWidth(45);
-                userIcon.setFitHeight(45);
-                userIcon.setPreserveRatio(true);
-            } else {
-                userIcon.setFitWidth(45);
-                userIcon.setFitHeight(45);
-                userIcon.setStyle("-fx-background-color: #2ecc71; -fx-background-radius: 22.5;");
-            }
-        } catch (Exception e) {
-            userIcon.setFitWidth(45);
-            userIcon.setFitHeight(45);
-            userIcon.setStyle("-fx-background-color: #2ecc71; -fx-background-radius: 22.5;");
-        }
+        FontIcon userIcon = UiIcons.icon(FontAwesomeSolid.USER_CIRCLE, "#2ecc71", 40);
         userIcon.getStyleClass().add("sidebar-logo");
 
         Label title = new Label("Agence Auto");
@@ -235,7 +213,7 @@ public class ClientDashboardView {
         return header;
     }
 
-    private HBox createMenuItem(String icon, String text, boolean active) {
+    private HBox createMenuItem(FontAwesomeSolid icon, String text, boolean active) {
         HBox item = new HBox();
         item.getStyleClass().add("sidebar-menu-item");
         if (active) {
@@ -244,13 +222,17 @@ public class ClientDashboardView {
         item.setAlignment(Pos.CENTER_LEFT);
         item.setSpacing(10);
 
-        Label iconLabel = new Label(icon);
+        FontIcon iconLabel = UiIcons.icon(icon, "#c8d6e5", 16);
         iconLabel.getStyleClass().add("icon-label");
+        StackPane iconSlot = new StackPane(iconLabel);
+        iconSlot.setMinWidth(24);
+        iconSlot.setPrefWidth(24);
+        iconSlot.setMaxWidth(24);
 
         Label textLabel = new Label(text);
         textLabel.getStyleClass().add("text-label");
 
-        item.getChildren().addAll(iconLabel, textLabel);
+        item.getChildren().addAll(iconSlot, textLabel);
         return item;
     }
 
@@ -259,7 +241,8 @@ public class ClientDashboardView {
         footer.getStyleClass().add("sidebar-footer");
         footer.setAlignment(Pos.CENTER);
 
-        logoutButton = new Button("🚪 Déconnexion");
+        logoutButton = new Button("Déconnexion");
+        UiIcons.apply(logoutButton, FontAwesomeSolid.SIGN_OUT_ALT, "#ffffff", 15);
         logoutButton.getStyleClass().add("logout-button");
         logoutButton.setMaxWidth(Double.MAX_VALUE);
 
@@ -272,18 +255,16 @@ public class ClientDashboardView {
         mainContent.getStyleClass().add("main-content");
         mainContent.setSpacing(15);
         mainContent.setPadding(new Insets(10, 15, 15, 15));
-
         HBox topBar = createTopBar();
 
         contentArea = new VBox();
         contentArea.getStyleClass().add("content-area");
         contentArea.setSpacing(15);
-
-        // Charger l'accueil
         contentArea.getChildren().add(getHomeContent());
 
-        mainContent.getChildren().addAll(topBar, contentArea);
-        VBox.setVgrow(contentArea, Priority.ALWAYS);
+        mainScrollPane.setContent(contentArea);
+        mainContent.getChildren().addAll(topBar, mainScrollPane);
+        VBox.setVgrow(mainScrollPane, Priority.ALWAYS);
 
         return mainContent;
     }
@@ -293,6 +274,7 @@ public class ClientDashboardView {
         topBar.getStyleClass().add("top-bar");
 
         pageTitleLabel = new Label("Tableau de bord");
+        UiIcons.apply(pageTitleLabel, FontAwesomeSolid.TACHOMETER_ALT, "#2ecc71", 18);
         pageTitleLabel.getStyleClass().add("page-title");
 
         Region spacer = new Region();
@@ -318,7 +300,8 @@ public class ClientDashboardView {
         Label clientNameLabel = new Label(clientName);
         clientNameLabel.getStyleClass().add("client-name");
 
-        Label clientEmailLabel = new Label("📧 " + clientEmail);
+        Label clientEmailLabel = new Label(clientEmail);
+        UiIcons.apply(clientEmailLabel, FontAwesomeSolid.ENVELOPE, "#64748b", 14);
         clientEmailLabel.getStyleClass().add("client-email");
 
         clientInfo.getChildren().addAll(clientNameLabel, clientEmailLabel);
@@ -339,37 +322,39 @@ public class ClientDashboardView {
 
     private VBox createHomeContent() {
         VBox homeContent = new VBox();
-        homeContent.setSpacing(20);
+        homeContent.setSpacing(15);
 
-        Label welcomeLabel = new Label("👋 Bienvenue sur votre espace client !");
+        Label welcomeLabel = new Label("Bienvenue sur votre espace client !");
+        UiIcons.apply(welcomeLabel, FontAwesomeSolid.USER_CIRCLE, "#2ecc71", 20);
         welcomeLabel.setStyle("-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
-        Label infoLabel = new Label("📌 Voici un résumé de vos activités : réservations, contrats et factures.");
+        Label infoLabel = new Label("Voici un résumé de vos activités : réservations, contrats et factures.");
+        UiIcons.apply(infoLabel, FontAwesomeSolid.INFO_CIRCLE, "#3498db", 14);
         infoLabel.setStyle("-fx-font-size: 13; -fx-text-fill: #7f8c8d; -fx-wrap-text: true;");
 
         GridPane statsGrid = createStatsGrid();
         VBox dossierSuivi = createDossierSuiviTable();
-        VBox recentReservations = createRecentReservationsTable();
-        VBox recentContrats = createRecentContratsTable();
-        VBox recentFactures = createRecentFacturesTable();
+        FlowPane shortcuts = createHomeShortcuts();
 
         homeContent.getChildren().addAll(
-                welcomeLabel, infoLabel, statsGrid, dossierSuivi,
-                recentReservations, recentContrats, recentFactures
+                welcomeLabel, infoLabel, statsGrid, dossierSuivi, shortcuts
         );
         return homeContent;
     }
 
     private VBox createDossierSuiviTable() {
         VBox container = new VBox(8);
-        Label title = new Label("🧭 Suivi de mes dossiers");
+        Label title = new Label("Mes dossiers récents");
+        UiIcons.apply(title, FontAwesomeSolid.CLIPBOARD_LIST, "#2878a5", 16);
         title.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
-        Label stages = new Label("Parcours : Réservation → Contrat → Facture → Paiement");
+        Label stages = new Label("Vos 5 dossiers les plus récents · Réservation → Contrat → Facture → Paiement");
+        stages.setWrapText(true);
         stages.setStyle("-fx-text-fill: #7f8c8d;");
 
         dossierSuiviTable = new TableView<>();
         dossierSuiviTable.setPrefHeight(220);
+        dossierSuiviTable.setMinHeight(150);
         dossierSuiviTable.setMinWidth(0);
         dossierSuiviTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         dossierSuiviTable.getStyleClass().add("table-view");
@@ -432,7 +417,8 @@ public class ClientDashboardView {
         if (dossierSuiviTable == null) return;
 
         List<DossierSuivi> dossiers = new java.util.ArrayList<>();
-        for (Reservation reservation : reservationDAO.getByClient(clientId)) {
+        List<Reservation> reservations = reservationDAO.getByClient(clientId);
+        for (Reservation reservation : reservations.subList(0, Math.min(5, reservations.size()))) {
             Contrat contrat = contratDAO.getByReservation(reservation.getIdReservation());
             Facture facture = contrat != null ? factureDAO.getByContrat(contrat.getIdContrat()) : null;
             dossiers.add(createDossierSuivi(reservation, contrat, facture));
@@ -493,6 +479,32 @@ public class ClientDashboardView {
         return new DossierSuivi(reservation, etape, prochaineAction, page);
     }
 
+    private FlowPane createHomeShortcuts() {
+        FlowPane shortcuts = new FlowPane();
+        shortcuts.setMaxWidth(Double.MAX_VALUE);
+        shortcuts.setHgap(8);
+        shortcuts.setVgap(8);
+        shortcuts.setAlignment(Pos.CENTER_LEFT);
+
+        Button reservationsButton = new Button("Voir mes réservations");
+        UiIcons.apply(reservationsButton, FontAwesomeSolid.CALENDAR_ALT, "#ffffff", 13);
+        reservationsButton.getStyleClass().add("action-button");
+        reservationsButton.setOnAction(event -> showReservations());
+
+        Button contratsButton = new Button("Voir mes contrats");
+        UiIcons.apply(contratsButton, FontAwesomeSolid.FILE_CONTRACT, "#ffffff", 13);
+        contratsButton.getStyleClass().add("action-button");
+        contratsButton.setOnAction(event -> showContrats());
+
+        Button facturesButton = new Button("Voir mes factures");
+        UiIcons.apply(facturesButton, FontAwesomeSolid.FILE_INVOICE, "#ffffff", 13);
+        facturesButton.getStyleClass().add("action-button");
+        facturesButton.setOnAction(event -> showFactures());
+
+        shortcuts.getChildren().addAll(reservationsButton, contratsButton, facturesButton);
+        return shortcuts;
+    }
+
     private enum DossierPage {
         RESERVATIONS, VEHICULES, CONTRATS, FACTURES
     }
@@ -537,17 +549,17 @@ public class ClientDashboardView {
             if (Reservation.STATUT_VALIDE.equals(r.getStatut())) validees++;
         }
 
-        totalReservationsLabel = createStatCard(grid, "📅", String.valueOf(totalRes), "Mes réservations", "blue");
-        enAttenteLabel = createStatCard(grid, "⏳", String.valueOf(enAttente), "En attente", "orange");
-        valideesLabel = createStatCard(grid, "✅", String.valueOf(validees), "Validées", "green");
-        totalContratsLabel = createStatCard(grid, "📄", String.valueOf(contrats.size()), "Mes contrats", "purple");
-        totalFacturesLabel = createStatCard(grid, "💰", String.valueOf(factures.size()), "Mes factures", "red");
-        totalSanctionsLabel = createStatCard(grid, "⚖️", String.valueOf(sanctions.size()), "Sanctions", "gray");
+        totalReservationsLabel = createStatCard(grid, FontAwesomeSolid.CALENDAR_ALT, String.valueOf(totalRes), "Mes réservations", "blue");
+        enAttenteLabel = createStatCard(grid, FontAwesomeSolid.CLOCK, String.valueOf(enAttente), "En attente", "orange");
+        valideesLabel = createStatCard(grid, FontAwesomeSolid.CHECK_CIRCLE, String.valueOf(validees), "Validées", "green");
+        totalContratsLabel = createStatCard(grid, FontAwesomeSolid.FILE_CONTRACT, String.valueOf(contrats.size()), "Mes contrats", "purple");
+        totalFacturesLabel = createStatCard(grid, FontAwesomeSolid.FILE_INVOICE, String.valueOf(factures.size()), "Mes factures", "red");
+        totalSanctionsLabel = createStatCard(grid, FontAwesomeSolid.GAVEL, String.valueOf(sanctions.size()), "Sanctions", "gray");
 
         return grid;
     }
 
-    private Label createStatCard(GridPane grid, String icon, String number, String label, String colorClass) {
+    private Label createStatCard(GridPane grid, FontAwesomeSolid icon, String number, String label, String colorClass) {
         VBox card = new VBox();
         card.setAlignment(Pos.CENTER);
         card.setSpacing(2);
@@ -557,8 +569,7 @@ public class ClientDashboardView {
         card.setMaxWidth(Double.MAX_VALUE);
         card.setStyle("-fx-background-color: white; -fx-background-radius: 8; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 6, 0, 0, 2); -fx-border-color: " + getColorForClass(colorClass) + "; -fx-border-width: 0 0 3 0; -fx-border-style: solid;");
 
-        Label iconLabel = new Label(icon);
-        iconLabel.setStyle("-fx-font-size: 18;");
+        FontIcon iconLabel = UiIcons.icon(icon, getColorForClass(colorClass), 18);
 
         Label numberLabel = new Label(number);
         numberLabel.setStyle("-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
@@ -584,197 +595,6 @@ public class ClientDashboardView {
             case "gray" -> "#95a5a6";
             default -> "#3498db";
         };
-    }
-
-    // ===== TABLEAU DES RÉSERVATIONS RÉCENTES =====
-
-    private VBox createRecentReservationsTable() {
-        VBox container = new VBox();
-        container.setSpacing(8);
-
-        Label title = new Label("📋 Mes réservations récentes");
-        title.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
-
-        reservationTable = new TableView<>();
-        reservationTable.setPrefHeight(180);
-        reservationTable.getStyleClass().add("table-view");
-
-        TableColumn<Reservation, String> colId = new TableColumn<>("ID");
-        colId.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(String.valueOf(data.getValue().getIdReservation())));
-        colId.setPrefWidth(50);
-
-        TableColumn<Reservation, String> colVehicule = new TableColumn<>("Véhicule");
-        colVehicule.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(getVehiculeName(data.getValue().getIdVehicule())));
-        colVehicule.setPrefWidth(150);
-
-        TableColumn<Reservation, String> colDate = new TableColumn<>("Date début");
-        colDate.setCellValueFactory(data -> {
-            if (data.getValue().getDateDebut() != null) {
-                return new javafx.beans.property.SimpleStringProperty(data.getValue().getDateDebut().format(dateFormatter));
-            }
-            return new javafx.beans.property.SimpleStringProperty("");
-        });
-        colDate.setPrefWidth(150);
-
-        TableColumn<Reservation, String> colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            String statut = data.getValue().getStatut();
-            String emoji = switch (statut) {
-                case Reservation.STATUT_EN_ATTENTE -> "⏳";
-                case Reservation.STATUT_VALIDE -> "✅";
-                case Reservation.STATUT_REFUSEE -> "❌";
-                case Reservation.STATUT_ANNULEE -> "🚫";
-                default -> "⚪";
-            };
-            return new javafx.beans.property.SimpleStringProperty(emoji + " " + statut);
-        });
-        colStatut.setPrefWidth(120);
-
-        reservationTable.getColumns().addAll(colId, colVehicule, colDate, colStatut);
-
-        loadRecentReservations();
-
-        container.getChildren().addAll(title, reservationTable);
-        return container;
-    }
-
-    private void loadRecentReservations() {
-        List<Reservation> reservations = reservationDAO.getByClient(clientId);
-        if (reservations.size() > 5) {
-            reservations = reservations.subList(0, 5);
-        }
-        reservationTable.getItems().clear();
-        reservationTable.getItems().addAll(reservations);
-    }
-
-    // ===== TABLEAU DES CONTRATS RÉCENTS =====
-
-    private VBox createRecentContratsTable() {
-        VBox container = new VBox();
-        container.setSpacing(8);
-
-        Label title = new Label("📄 Mes contrats récents");
-        title.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
-
-        contratTable = new TableView<>();
-        contratTable.setPrefHeight(180);
-        contratTable.getStyleClass().add("table-view");
-
-        TableColumn<Contrat, String> colId = new TableColumn<>("ID");
-        colId.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(String.valueOf(data.getValue().getIdContrat())));
-        colId.setPrefWidth(50);
-
-        TableColumn<Contrat, String> colReservation = new TableColumn<>("Réservation");
-        colReservation.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty("#" + data.getValue().getIdReservation()));
-        colReservation.setPrefWidth(100);
-
-        TableColumn<Contrat, String> colDate = new TableColumn<>("Signature");
-        colDate.setCellValueFactory(data -> {
-            if (data.getValue().getDateSignature() != null) {
-                return new javafx.beans.property.SimpleStringProperty(data.getValue().getDateSignature().format(dateFormatterShort));
-            }
-            return new javafx.beans.property.SimpleStringProperty("");
-        });
-        colDate.setPrefWidth(120);
-
-        TableColumn<Contrat, String> colMontant = new TableColumn<>("Montant");
-        colMontant.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(String.format("%.2f €", data.getValue().getMontantTotal())));
-        colMontant.setPrefWidth(100);
-
-        TableColumn<Contrat, String> colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            String statut = switch (data.getValue().getStatut()) {
-                case Contrat.STATUT_EN_COURS -> "⏳ En cours";
-                case Contrat.STATUT_TERMINE -> "📦 Terminé";
-                case Contrat.STATUT_RESILIE -> "🚫 Résilié";
-                default -> data.getValue().getStatut();
-            };
-            return new javafx.beans.property.SimpleStringProperty(statut);
-        });
-        colStatut.setPrefWidth(100);
-
-        contratTable.getColumns().addAll(colId, colReservation, colDate, colMontant, colStatut);
-
-        loadRecentContrats();
-
-        container.getChildren().addAll(title, contratTable);
-        return container;
-    }
-
-    private void loadRecentContrats() {
-        List<Contrat> contrats = getClientContrats();
-        if (contrats.size() > 5) {
-            contrats = contrats.subList(0, 5);
-        }
-        contratTable.getItems().clear();
-        contratTable.getItems().addAll(contrats);
-    }
-
-    // ===== TABLEAU DES FACTURES RÉCENTES =====
-
-    private VBox createRecentFacturesTable() {
-        VBox container = new VBox();
-        container.setSpacing(8);
-
-        Label title = new Label("💰 Mes factures récentes");
-        title.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
-
-        factureTable = new TableView<>();
-        factureTable.setPrefHeight(180);
-        factureTable.getStyleClass().add("table-view");
-
-        TableColumn<Facture, String> colId = new TableColumn<>("ID");
-        colId.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(String.valueOf(data.getValue().getIdFacture())));
-        colId.setPrefWidth(50);
-
-        TableColumn<Facture, String> colContrat = new TableColumn<>("Contrat");
-        colContrat.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty("#" + data.getValue().getIdContrat()));
-        colContrat.setPrefWidth(100);
-
-        TableColumn<Facture, String> colDate = new TableColumn<>("Émise le");
-        colDate.setCellValueFactory(data -> {
-            if (data.getValue().getDateEmission() != null) {
-                return new javafx.beans.property.SimpleStringProperty(data.getValue().getDateEmission().format(dateFormatterShort));
-            }
-            return new javafx.beans.property.SimpleStringProperty("");
-        });
-        colDate.setPrefWidth(120);
-
-        TableColumn<Facture, String> colMontant = new TableColumn<>("Montant");
-        colMontant.setCellValueFactory(data ->
-                new javafx.beans.property.SimpleStringProperty(FormatUtil.formatFCFA(data.getValue().getMontantTotal())));
-        colMontant.setPrefWidth(100);
-
-        TableColumn<Facture, String> colStatut = new TableColumn<>("Statut");
-        colStatut.setCellValueFactory(data -> {
-            Facture facture = data.getValue();
-            String emoji = Facture.STATUT_PAYEE.equals(facture.getStatut())
-                    ? "✅ PAYÉE"
-                    : facture.isPartiellementPayee() ? "🟠 PARTIELLE" : "❌ NON PAYÉE";
-            return new javafx.beans.property.SimpleStringProperty(emoji);
-        });
-        colStatut.setPrefWidth(100);
-
-        TableColumn<Facture, String> colSolde = new TableColumn<>("Reste à payer");
-        colSolde.setCellValueFactory(data ->
-                new javafx.beans.property.SimpleStringProperty(FormatUtil.formatFCFA(data.getValue().getResteAPayer())));
-        colSolde.setPrefWidth(120);
-
-        factureTable.getColumns().addAll(colId, colContrat, colDate, colMontant, colSolde, colStatut);
-
-        loadRecentFactures();
-
-        container.getChildren().addAll(title, factureTable);
-        return container;
-    }
-
-    private void loadRecentFactures() {
-        List<Facture> factures = getClientFactures();
-        if (factures.size() > 5) {
-            factures = factures.subList(0, 5);
-        }
-        factureTable.getItems().clear();
-        factureTable.getItems().addAll(factures);
     }
 
     // ===== MÉTHODES UTILITAIRES =====
@@ -827,9 +647,6 @@ public class ClientDashboardView {
             totalSanctionsLabel.setText(String.valueOf(sanctionDAO.getByClient(clientId).size()));
 
             loadDossierSuivi();
-            loadRecentReservations();
-            loadRecentContrats();
-            loadRecentFactures();
         }
     }
 
@@ -907,15 +724,16 @@ public class ClientDashboardView {
 
     public void showHome() {
         setActiveMenuItem(menuAccueil);
-        pageTitleLabel.setText("Tableau de bord");
+        setPageTitle("Tableau de bord", FontAwesomeSolid.TACHOMETER_ALT);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getHomeContent());
+        mainScrollPane.setVvalue(0);
         refreshHomeStats();
     }
 
     public void showReservations() {
         setActiveMenuItem(menuReservations);
-        pageTitleLabel.setText("📅 Mes Réservations");
+        setPageTitle("Mes Réservations", FontAwesomeSolid.CALENDAR_ALT);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getReservationContent());
         mainScrollPane.setVvalue(0);
@@ -923,37 +741,42 @@ public class ClientDashboardView {
 
     public void showVehicules() {
         setActiveMenuItem(menuVehicules);
-        pageTitleLabel.setText("🚗 Véhicules disponibles");
+        setPageTitle("Véhicules disponibles", FontAwesomeSolid.CAR);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getVehiculeContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showContrats() {
         setActiveMenuItem(menuContrats);
-        pageTitleLabel.setText("📄 Mes Contrats");
+        setPageTitle("Mes Contrats", FontAwesomeSolid.FILE_CONTRACT);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getContratContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showFactures() {
         setActiveMenuItem(menuFactures);
-        pageTitleLabel.setText("💰 Mes Factures");
+        setPageTitle("Mes Factures", FontAwesomeSolid.FILE_INVOICE);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getFactureContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showSanctions() {
         setActiveMenuItem(menuSanctions);
-        pageTitleLabel.setText("⚖️ Mes Sanctions");
+        setPageTitle("Mes Sanctions", FontAwesomeSolid.GAVEL);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getSanctionContent());
+        mainScrollPane.setVvalue(0);
     }
 
     public void showProfil() {
         setActiveMenuItem(menuProfil);
-        pageTitleLabel.setText("👤 Mon Profil");
+        setPageTitle("Mon Profil", FontAwesomeSolid.USER);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(getProfilContent());
+        mainScrollPane.setVvalue(0);
     }
 
     private void setActiveMenuItem(HBox activeItem) {
@@ -963,6 +786,11 @@ public class ClientDashboardView {
             }
         }
         activeItem.getStyleClass().add("active");
+    }
+
+    private void setPageTitle(String text, FontAwesomeSolid icon) {
+        pageTitleLabel.setText(text);
+        UiIcons.apply(pageTitleLabel, icon, "#2ecc71", 18);
     }
 
     // ===== GETTERS =====

@@ -10,6 +10,8 @@ import model.Facture;
 import model.Paiement;
 import utils.FormatUtil;
 import utils.PaymentModeIcons;
+import utils.UiIcons;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.time.LocalDateTime;
 
@@ -62,6 +64,7 @@ public class PaiementDialog {
 
         // ===== TITRE =====
         Label titleLabel = new Label("Enregistrer un paiement");
+        UiIcons.apply(titleLabel, FontAwesomeSolid.CREDIT_CARD, "#2878a5", 20);
         titleLabel.setStyle("-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // ===== INFO FACTURE =====
@@ -158,12 +161,14 @@ public class PaiementDialog {
         buttonBox.setPadding(new Insets(10, 0, 0, 0));
 
         Button cancelButton = new Button("Annuler");
+        UiIcons.apply(cancelButton, FontAwesomeSolid.TIMES, "#ffffff", 14);
         cancelButton.setStyle("-fx-background-color: #95a5a6; -fx-text-fill: white; " +
                 "-fx-pref-height: 40; -fx-padding: 0 25; -fx-background-radius: 6; " +
                 "-fx-cursor: hand; -fx-font-size: 14;");
         cancelButton.setOnAction(e -> dialogStage.close());
 
         Button saveButton = new Button("Enregistrer");
+        UiIcons.apply(saveButton, FontAwesomeSolid.SAVE, "#ffffff", 14);
         saveButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; " +
                 "-fx-pref-height: 40; -fx-padding: 0 25; -fx-background-radius: 6; " +
                 "-fx-cursor: hand; -fx-font-weight: bold; -fx-font-size: 14;");
@@ -249,12 +254,12 @@ public class PaiementDialog {
 
         // ===== VALIDATION =====
         if (modeStr == null || modeStr.isEmpty()) {
-            showError("⚠️ Veuillez sélectionner un mode de paiement !");
+            showError("Veuillez sélectionner un mode de paiement.");
             return;
         }
 
         if (montantStr.isEmpty()) {
-            showError("⚠️ Veuillez saisir le montant payé !");
+            showError("Veuillez saisir le montant payé.");
             return;
         }
 
@@ -262,19 +267,19 @@ public class PaiementDialog {
         try {
             montant = Double.parseDouble(montantStr);
             if (montant <= 0) {
-                showError("⚠️ Le montant doit être supérieur à 0 !");
+                showError("Le montant doit être supérieur à 0.");
                 return;
             }
         } catch (NumberFormatException e) {
-            showError("⚠️ Le montant doit être un nombre valide !");
+            showError("Le montant doit être un nombre valide.");
             return;
         }
 
         // Vérifier que le montant ne dépasse pas le reste à payer
         double reste = facture.getMontantTotal() - facture.getMontantPaye();
         if (montant > reste) {
-            showError("⚠️ Le montant ne peut pas dépasser le reste à payer (" +
-                    FormatUtil.formatFCFA(reste) + ") !");
+            showError("Le montant ne peut pas dépasser le reste à payer (" +
+                    FormatUtil.formatFCFA(reste) + ").");
             return;
         }
 

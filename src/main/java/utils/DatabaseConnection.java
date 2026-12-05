@@ -7,8 +7,7 @@ import java.sql.SQLException;
 
 public class DatabaseConnection {
 
-    private static DatabaseConnection instance;
-    private Connection connection;
+    private static final DatabaseConnection INSTANCE = new DatabaseConnection();
 
     // Configuration de la base de données
     // Valeurs par défaut adaptées à XAMPP ; surchargeables via les variables
@@ -22,66 +21,29 @@ public class DatabaseConnection {
         return (value != null && !value.isBlank()) ? value : defaultValue;
     }
 
-    // Constructeur privé (Singleton)
+    // Singleton de configuration ; chaque opération reçoit sa propre connexion JDBC.
     private DatabaseConnection() {
         try {
-            // Charger le driver MySQL
             Class.forName("com.mysql.cj.jdbc.Driver");
-
-            // Établir la connexion
-            this.connection = DriverManager.getConnection(URL, USER, PASSWORD);
-            System.out.println("✅ Connexion à la base de données réussie !");
-
         } catch (ClassNotFoundException e) {
-            System.err.println("❌ Driver MySQL non trouvé !");
-            e.printStackTrace();
-        } catch (SQLException e) {
-            System.err.println("❌ Erreur de connexion à la base de données !");
-            e.printStackTrace();
+            throw new IllegalStateException("Driver MySQL non trouvé.", e);
         }
     }
 
-    // Méthode pour obtenir l'instance unique (Singleton)
     public static DatabaseConnection getInstance() {
-        if (instance == null) {
-            instance = new DatabaseConnection();
-        }
-        return instance;
+        return INSTANCE;
     }
 
-    // Méthode pour obtenir la connexion
-    public Connection getConnection() {
-        try {
-            if (connection == null || connection.isClosed()) {
-                connection = DriverManager.getConnection(URL, USER, PASSWORD);
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return connection;
+    public Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(URL, USER, PASSWORD);
     }
 
-    // Méthode pour fermer la connexion
-    public void closeConnection() {
-        try {
-            if (connection != null && !connection.isClosed()) {
-                connection.close();
-                System.out.println("🔒 Connexion fermée.");
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-    }
-
-    // Méthode pour tester la connexion
     public boolean testConnection() {
-        try {
-            if (connection != null && !connection.isClosed()) {
-                return true;
-            }
+        try (Connection ignored = getConnection()) {
+            return true;
         } catch (SQLException e) {
             e.printStackTrace();
+            return false;
         }
-        return false;
     }
 }

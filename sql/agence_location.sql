@@ -317,7 +317,9 @@ CREATE TABLE `utilisateur` (
   `idClient` int(11) DEFAULT NULL,
   `dateCreation` timestamp NOT NULL DEFAULT current_timestamp(),
   `dernierAcces` timestamp NULL DEFAULT NULL,
-  `actif` tinyint(1) DEFAULT 1
+  `actif` tinyint(1) DEFAULT 1,
+  `tentativesConnexion` smallint unsigned NOT NULL DEFAULT 0,
+  `verrouilleJusquA` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --

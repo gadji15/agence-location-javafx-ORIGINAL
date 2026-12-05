@@ -117,22 +117,22 @@ public class ReservationController {
         String adresse = view.getNewAdresseField().getText().trim();
 
         if (nom.isEmpty() || prenom.isEmpty() || email.isEmpty() || telephone.isEmpty()) {
-            view.showNewClientError("⚠️ Les champs Nom, Prénom, Email et Téléphone sont obligatoires !");
+            view.showNewClientError("Les champs Nom, Prénom, Email et Téléphone sont obligatoires !");
             return;
         }
 
         if (!email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
-            view.showNewClientError("⚠️ Format d'email invalide !");
+            view.showNewClientError("Format d'email invalide !");
             return;
         }
 
         if (!telephone.matches("^[0-9]{9,10}$")) {
-            view.showNewClientError("⚠️ Format de téléphone invalide (9-10 chiffres) !");
+            view.showNewClientError("Format de téléphone invalide (9-10 chiffres) !");
             return;
         }
 
         if (clientDAO.emailExists(email)) {
-            view.showNewClientError("⚠️ Cet email est déjà utilisé !");
+            view.showNewClientError("Cet email est déjà utilisé !");
             return;
         }
 
@@ -141,7 +141,7 @@ public class ReservationController {
         Client newClient = new Client(nom, prenom, email, telephone, adresse, true);
 
         if (clientDAO.create(newClient)) {
-            NotificationManager.showSuccess("✅ Client créé",
+            NotificationManager.showSuccess("Client créé",
                     "Le client " + prenom + " " + nom + " a été créé !");
             view.hideNewClientForm();
             loadClientsVehiculesParkings();
@@ -153,7 +153,7 @@ public class ReservationController {
                 }
             }
         } else {
-            view.showNewClientError("❌ Erreur lors de la création du client.");
+            view.showNewClientError("Erreur lors de la création du client.");
         }
     }
 
@@ -172,39 +172,39 @@ public class ReservationController {
         Parking parkingRetour = view.getLieuRetourComboBox().getValue();
 
         if (client == null) {
-            view.showFormError("⚠️ Veuillez sélectionner un client !");
+            view.showFormError("Veuillez sélectionner un client !");
             return;
         }
 
         if (vehicule == null) {
-            view.showFormError("⚠️ Veuillez sélectionner un véhicule !");
+            view.showFormError("Veuillez sélectionner un véhicule !");
             return;
         }
 
         if (dateDebut == null || dateFin == null) {
-            view.showFormError("⚠️ Veuillez sélectionner les dates !");
+            view.showFormError("Veuillez sélectionner les dates !");
             return;
         }
 
         if (dateFin.isBefore(dateDebut) || dateFin.isEqual(dateDebut)) {
-            view.showFormError("⚠️ La date de fin doit être postérieure à la date de début !");
+            view.showFormError("La date de fin doit être postérieure à la date de début !");
             return;
         }
 
         if (parkingPrise == null) {
-            view.showFormError("⚠️ Veuillez sélectionner un lieu de prise en charge !");
+            view.showFormError("Veuillez sélectionner un lieu de prise en charge !");
             return;
         }
 
         if (parkingRetour == null) {
-            view.showFormError("⚠️ Veuillez sélectionner un lieu de retour !");
+            view.showFormError("Veuillez sélectionner un lieu de retour !");
             return;
         }
 
         view.clearFormError();
 
         if (!reservationDAO.isVehiculeAvailable(vehicule.getIdVehicule(), dateDebut, dateFin)) {
-            view.showFormError("⚠️ Ce véhicule a déjà une réservation sur cette période !");
+            view.showFormError("Ce véhicule a déjà une réservation sur cette période !");
             return;
         }
 
@@ -230,15 +230,15 @@ public class ReservationController {
             // ===== CRÉATION AUTOMATIQUE DU CONTRAT =====
             creerContratAutomatique(reservation, vehicule);
 
-            NotificationManager.showSuccess("✅ Réservation validée",
+            NotificationManager.showSuccess("Réservation validée",
                     "La réservation N°" + reservation.getIdReservation() + " a été créée et validée pour " +
                             client.getPrenom() + " " + client.getNom() + "\n" +
-                            "📄 Un contrat a été généré automatiquement.");
+                            "Un contrat a été généré automatiquement.");
 
             view.toggleFormVisibility();
             loadReservations();
         } else {
-            view.showFormError("❌ Erreur lors de la création de la réservation.");
+            view.showFormError("Erreur lors de la création de la réservation.");
         }
     }
 
@@ -256,7 +256,7 @@ public class ReservationController {
                 creerContratAutomatique(reservation, vehicule);
             }
 
-            NotificationManager.showSuccess("✅ Réservation créée",
+            NotificationManager.showSuccess("Réservation créée",
                     "La réservation N°" + reservation.getIdReservation() + " a été créée !");
             loadReservations();
         }
@@ -264,19 +264,19 @@ public class ReservationController {
 
     private void creerNouveauClient(String nom, String prenom, String email, String telephone, String adresse) {
         if (clientDAO.emailExists(email)) {
-            view.showNewClientError("⚠️ Cet email est déjà utilisé !");
+            view.showNewClientError("Cet email est déjà utilisé !");
             return;
         }
 
         Client newClient = new Client(nom, prenom, email, telephone, adresse, true);
 
         if (clientDAO.create(newClient)) {
-            NotificationManager.showSuccess("✅ Client créé",
+            NotificationManager.showSuccess("Client créé",
                     "Le client " + prenom + " " + nom + " a été créé !");
             view.hideNewClientForm();
             loadClientsVehiculesParkings();
         } else {
-            view.showNewClientError("❌ Erreur lors de la création du client.");
+            view.showNewClientError("Erreur lors de la création du client.");
         }
     }
 
@@ -302,7 +302,7 @@ public class ReservationController {
 
         Vehicule vehicule = vehiculeDAO.getById(reservation.getIdVehicule());
         if (vehicule == null) {
-            NotificationManager.showError("❌ Erreur", "Véhicule non trouvé !");
+            NotificationManager.showError("Erreur", "Véhicule non trouvé !");
             return;
         }
 
@@ -311,7 +311,7 @@ public class ReservationController {
                 reservation.getDateDebut(),
                 reservation.getDateFin(),
                 reservation.getIdReservation())) {
-            NotificationManager.showError("❌ Erreur",
+            NotificationManager.showError("Erreur",
                     "Ce véhicule a déjà une autre réservation sur cette période !");
             return;
         }
@@ -323,7 +323,7 @@ public class ReservationController {
                 "Véhicule : " + vehicule.getMarque() + " " + vehicule.getModele() + "\n" +
                         "Période : " + reservation.getDateDebut().toLocalDate() +
                         " → " + reservation.getDateFin().toLocalDate() + "\n\n" +
-                        "📄 Un contrat sera automatiquement créé."
+                        "Un contrat sera automatiquement créé."
         );
 
         Optional<ButtonType> result = alert.showAndWait();
@@ -332,12 +332,12 @@ public class ReservationController {
                 vehiculeDAO.updateStatut(vehicule.getIdVehicule(), "RESERVE");
                 creerContratAutomatique(reservation, vehicule);
 
-                NotificationManager.showSuccess("✅ Validée",
+                NotificationManager.showSuccess("Validée",
                         "Réservation #" + reservation.getIdReservation() + " validée !\n" +
                                 "Contrat créé automatiquement.");
                 loadReservations();
             } else {
-                NotificationManager.showError("❌ Erreur", "Erreur lors de l'acceptation.");
+                NotificationManager.showError("Erreur", "Erreur lors de l'acceptation.");
             }
         }
     }
@@ -381,11 +381,11 @@ public class ReservationController {
         if (contratDAO.create(contrat)) {
             System.out.println("✅ Contrat #" + contrat.getIdContrat() +
                     " créé automatiquement pour la réservation #" + reservation.getIdReservation());
-            NotificationManager.showInfo("📄 Contrat créé",
+            NotificationManager.showInfo("Contrat créé",
                     "Contrat #" + contrat.getIdContrat() + " créé automatiquement.\n" +
                             "Montant provisoire : " + FormatUtil.formatFCFA(montantTotal));
         } else {
-            NotificationManager.showError("❌ Erreur", "Erreur lors de la création du contrat.");
+            NotificationManager.showError("Erreur", "Erreur lors de la création du contrat.");
         }
     }
 
@@ -405,11 +405,11 @@ public class ReservationController {
             if (reservationDAO.updateStatut(reservation.getIdReservation(), "REFUSEE")) {
                 libererVehiculeAutomatiquement(vehiculeId);
 
-                NotificationManager.showSuccess("❌ Refusée",
+                NotificationManager.showSuccess("Refusée",
                         "Réservation #" + reservation.getIdReservation() + " refusée.");
                 loadReservations();
             } else {
-                NotificationManager.showError("❌ Erreur", "Erreur lors du refus.");
+                NotificationManager.showError("Erreur", "Erreur lors du refus.");
             }
         }
     }
@@ -433,11 +433,11 @@ public class ReservationController {
             if (reservationDAO.annulerAvecResiliationContrat(reservation.getIdReservation())) {
                 libererVehiculeAutomatiquement(vehiculeId);
 
-                NotificationManager.showSuccess("🚫 Annulée",
+                NotificationManager.showSuccess("Annulée",
                         "Réservation #" + reservation.getIdReservation() + " annulée.");
                 loadReservations();
             } else {
-                NotificationManager.showError("❌ Erreur", "Erreur lors de l'annulation.");
+                NotificationManager.showError("Erreur", "Erreur lors de l'annulation.");
             }
         }
     }
@@ -469,7 +469,7 @@ public class ReservationController {
                 // ===== PUIS LIBÉRER LE VÉHICULE =====
                 libererVehiculeAutomatiquement(vehiculeId);
 
-                NotificationManager.showSuccess("🗑️ Supprimée",
+                NotificationManager.showSuccess("Supprimée",
                         "Réservation #" + reservation.getIdReservation() + " supprimée.\n" +
                                 "Le véhicule est maintenant disponible.");
                 loadReservations();
