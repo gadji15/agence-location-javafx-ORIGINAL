@@ -6,6 +6,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import model.Sanction;
+import utils.FormModalDialog;
 import utils.FormatUtil;
 import utils.UiIcons;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
@@ -49,6 +50,7 @@ public class SanctionManagementView {
     private Label formTitleLabel;
     private Label errorLabel;
     private VBox formContainer;
+    private Dialog<Void> formDialog;
     private GridPane formGrid;
 
     // Formatteur de date
@@ -99,8 +101,7 @@ public class SanctionManagementView {
                 titleLabel,
                 searchBar,
                 statsBar,
-                sanctionTable,
-                formContainer
+                sanctionTable
         );
 
         VBox.setVgrow(sanctionTable, Priority.ALWAYS);
@@ -467,6 +468,7 @@ public class SanctionManagementView {
                 "-fx-pref-height: 36; -fx-padding: 0 20; -fx-background-radius: 4; " +
                 "-fx-cursor: hand; -fx-font-weight: bold;");
         deleteButton.setVisible(false);
+        deleteButton.setManaged(false);
 
         buttonBox.getChildren().addAll(deleteButton, cancelButton, saveButton);
 
@@ -481,6 +483,7 @@ public class SanctionManagementView {
         UiIcons.apply(formTitleLabel, FontAwesomeSolid.PLUS, "#2878a5", 16);
         selectedSanction = null;
         deleteButton.setVisible(false);
+        deleteButton.setManaged(false);
         showForm();
     }
 
@@ -499,15 +502,32 @@ public class SanctionManagementView {
 
         // ✅ Supprimer reste visible même si clôturée
         deleteButton.setVisible(true);
+        deleteButton.setManaged(true);
         showForm();
     }
 
     private void showForm() {
         formContainer.setVisible(true);
         formContainer.setManaged(true);
+        if (formDialog == null) {
+            formDialog = FormModalDialog.create(root, formContainer, 600);
+            formDialog.setOnHidden(event -> resetForm());
+        }
+        formDialog.setTitle(formTitleLabel.getText());
+        if (!formDialog.isShowing()) {
+            formDialog.show();
+        }
     }
 
     public void hideForm() {
+        if (formDialog != null && formDialog.isShowing()) {
+            formDialog.close();
+        } else {
+            resetForm();
+        }
+    }
+
+    private void resetForm() {
         formContainer.setVisible(false);
         formContainer.setManaged(false);
         clearForm();
@@ -525,6 +545,10 @@ public class SanctionManagementView {
     }
 
     public void showError(String message) {
+        if (formDialog == null || !formDialog.isShowing()) {
+            FormModalDialog.showError(root, message);
+            return;
+        }
         errorLabel.setText(message);
         errorLabel.setVisible(true);
     }

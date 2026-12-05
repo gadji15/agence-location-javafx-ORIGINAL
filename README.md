@@ -32,6 +32,8 @@ Application desktop Java (JavaFX + MySQL/MariaDB) qui informatise la gestion d'u
 | Build | Maven (wrapper `mvnw` inclus) |
 | Packaging | `jpackage` (application Windows autonome avec Java embarqué) |
 
+Les logos Wave, Orange Money et Free Money utilisés dans les écrans de paiement sont intégrés comme ressources locales dans `src/main/resources/images/payment/`. Les noms Orange Money et Free Money sont affichés à côté de leurs logos. Ces éléments sont purement visuels ; les codes de paiement et les données enregistrées restent inchangés.
+
 ## Architecture
 
 ```

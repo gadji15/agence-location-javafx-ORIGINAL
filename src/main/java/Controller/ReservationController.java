@@ -230,13 +230,12 @@ public class ReservationController {
             // ===== CRÉATION AUTOMATIQUE DU CONTRAT =====
             creerContratAutomatique(reservation, vehicule);
 
+            view.hideReservationForm();
+            loadReservations();
             NotificationManager.showSuccess("Réservation validée",
                     "La réservation N°" + reservation.getIdReservation() + " a été créée et validée pour " +
                             client.getPrenom() + " " + client.getNom() + "\n" +
                             "Un contrat a été généré automatiquement.");
-
-            view.toggleFormVisibility();
-            loadReservations();
         } else {
             view.showFormError("Erreur lors de la création de la réservation.");
         }

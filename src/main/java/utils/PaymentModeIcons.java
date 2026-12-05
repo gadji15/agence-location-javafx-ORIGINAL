@@ -1,28 +1,97 @@
 package utils;
 
 import javafx.geometry.Pos;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
+import java.net.URL;
+import java.util.HashMap;
+import java.util.Map;
+
 public final class PaymentModeIcons {
+    private static final Map<String, String> BRAND_LOGO_PATHS = Map.of(
+            "WAVE", "/images/payment/wave-logo.png",
+            "ORANGE_MONEY", "/images/payment/orange-money.png",
+            "FREE_MONEY", "/images/payment/free-money.png"
+    );
+    private static final Map<String, Image> BRAND_LOGO_CACHE = new HashMap<>();
 
     private PaymentModeIcons() {
     }
 
     public static Node graphic(String mode) {
+        Node brandLogo = brandLogo(mode);
+        if (brandLogo != null) {
+            return brandLogo;
+        }
+
         FontIcon icon = new FontIcon(iconFor(mode));
         icon.setIconSize(16);
         icon.setIconColor(javafx.scene.paint.Color.web(colorFor(mode)));
 
         Label label = new Label(labelFor(mode));
-        label.setStyle("-fx-text-fill: #34495e;");
+        label.setStyle("-fx-text-fill: #34495e; -fx-font-weight: bold;");
 
         HBox graphic = new HBox(8, icon, label);
         graphic.setAlignment(Pos.CENTER_LEFT);
         return graphic;
+    }
+
+    private static Node brandLogo(String mode) {
+        String path = mode == null ? null : BRAND_LOGO_PATHS.get(mode);
+        if (path == null) {
+            return null;
+        }
+
+        Image image = BRAND_LOGO_CACHE.get(mode);
+        if (image == null && !BRAND_LOGO_CACHE.containsKey(mode)) {
+            URL resource = PaymentModeIcons.class.getResource(path);
+            if (resource == null) {
+                System.err.println("Logo de paiement introuvable : " + path);
+                BRAND_LOGO_CACHE.put(mode, null);
+                return null;
+            }
+
+            image = new Image(resource.toExternalForm());
+            if (image.isError()) {
+                System.err.println("Impossible de charger le logo de paiement : " + path);
+                BRAND_LOGO_CACHE.put(mode, null);
+                return null;
+            }
+            BRAND_LOGO_CACHE.put(mode, image);
+        }
+
+        if (image == null) {
+            return null;
+        }
+
+        ImageView imageView = new ImageView(image);
+        boolean showBrandName = "ORANGE_MONEY".equals(mode) || "FREE_MONEY".equals(mode);
+        imageView.setFitWidth(showBrandName ? 30 : 76);
+        imageView.setFitHeight(showBrandName ? 28 : 26);
+        imageView.setPreserveRatio(true);
+        imageView.setSmooth(true);
+        imageView.setAccessibleText(labelFor(mode));
+
+        if (showBrandName) {
+            Label brandName = new Label(labelFor(mode));
+            brandName.setStyle("-fx-text-fill: #34495e; -fx-font-weight: bold;");
+            HBox graphic = new HBox(8, imageView, brandName);
+            graphic.setAlignment(Pos.CENTER_LEFT);
+            graphic.setAccessibleText(labelFor(mode));
+            return graphic;
+        }
+
+        StackPane container = new StackPane(imageView);
+        container.setAlignment(Pos.CENTER_LEFT);
+        container.setAccessibleText(labelFor(mode));
+        return container;
     }
 
     public static FontAwesomeSolid iconFor(String mode) {

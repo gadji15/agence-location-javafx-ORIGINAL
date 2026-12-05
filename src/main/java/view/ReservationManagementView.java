@@ -13,6 +13,7 @@ import model.Parking;
 import model.Reservation;
 import model.Vehicule;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import utils.FormModalDialog;
 import utils.UiIcons;
 
 import java.time.format.DateTimeFormatter;
@@ -42,6 +43,8 @@ public class ReservationManagementView {
 
     // ===== FORMULAIRE DE RÉSERVATION =====
     private VBox reservationFormContainer;
+    private VBox reservationModalContent;
+    private Dialog<Void> reservationDialog;
     private ComboBox<Client> clientComboBox;
     private Button nouveauClientBtn;
     private ComboBox<Vehicule> vehiculeComboBox;
@@ -110,11 +113,12 @@ public class ReservationManagementView {
         HBox statsBar = createStatsBar();
         createTable();
 
+        reservationModalContent = new VBox(12, formSection, newClientForm);
+        reservationModalContent.setPadding(new Insets(8));
+
         root.getChildren().addAll(
                 titleLabel,
                 searchBar,
-                formSection,
-                newClientForm,
                 statsBar,
                 reservationTable
         );
@@ -162,7 +166,7 @@ public class ReservationManagementView {
         Button nouvelleReservationBtn = new Button("Nouvelle réservation");
         UiIcons.apply(nouvelleReservationBtn, FontAwesomeSolid.PLUS, "#ffffff", 14);
         nouvelleReservationBtn.setStyle("-fx-background-color: #2980b9; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
-        nouvelleReservationBtn.setOnAction(e -> toggleFormVisibility());
+        nouvelleReservationBtn.setOnAction(e -> showReservationForm());
 
         searchBar.getChildren().addAll(
                 searchLabel, searchField, searchButton, refreshButton,
@@ -297,7 +301,7 @@ public class ReservationManagementView {
         cancelReservationButton = new Button("Annuler");
         UiIcons.apply(cancelReservationButton, FontAwesomeSolid.TIMES, "#ffffff", 14);
         cancelReservationButton.setStyle("-fx-background-color: #95a5a6; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand;");
-        cancelReservationButton.setOnAction(e -> toggleFormVisibility());
+        cancelReservationButton.setOnAction(e -> hideReservationForm());
 
         buttonBox.getChildren().addAll(cancelReservationButton, submitReservationButton);
 
@@ -423,6 +427,7 @@ public class ReservationManagementView {
         newTelephoneField.clear();
         newAdresseField.clear();
         newClientErrorLabel.setVisible(false);
+        newClientErrorLabel.setManaged(false);
         newClientErrorLabel.setText("");
     }
 
@@ -439,14 +444,38 @@ public class ReservationManagementView {
     }
 
     // ===== GESTION DU FORMULAIRE DE RÉSERVATION =====
-    public void toggleFormVisibility() {
-        boolean visible = reservationFormContainer.isVisible();
-        reservationFormContainer.setVisible(!visible);
-        reservationFormContainer.setManaged(!visible);
-        if (!visible) {
-            clearForm();
-            loadClientsVehiculesParkings();
+    public void showReservationForm() {
+        if (reservationDialog != null && reservationDialog.isShowing()) {
+            return;
         }
+
+        clearForm();
+        hideNewClientForm();
+        loadClientsVehiculesParkings();
+        reservationFormContainer.setVisible(true);
+        reservationFormContainer.setManaged(true);
+
+        if (reservationDialog == null) {
+            reservationDialog = FormModalDialog.create(root, reservationModalContent, 850);
+            reservationDialog.setOnHidden(event -> resetReservationModal());
+        }
+        reservationDialog.setTitle("Nouvelle réservation");
+        reservationDialog.show();
+    }
+
+    public void hideReservationForm() {
+        if (reservationDialog != null && reservationDialog.isShowing()) {
+            reservationDialog.close();
+        } else {
+            resetReservationModal();
+        }
+    }
+
+    private void resetReservationModal() {
+        reservationFormContainer.setVisible(false);
+        reservationFormContainer.setManaged(false);
+        hideNewClientForm();
+        clearForm();
     }
 
     private void clearForm() {
@@ -457,6 +486,7 @@ public class ReservationManagementView {
         lieuPriseEnChargeComboBox.setValue(null);
         lieuRetourComboBox.setValue(null);
         formErrorLabel.setVisible(false);
+        formErrorLabel.setManaged(false);
         formErrorLabel.setText("");
     }
 

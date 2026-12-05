@@ -8,6 +8,7 @@ import javafx.scene.layout.*;
 import model.Parking;
 import model.Vehicule;
 import utils.FormatUtil;
+import utils.FormModalDialog;
 import utils.UiIcons;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
@@ -54,6 +55,7 @@ public class VehiculeManagementView {
     private Label formTitleLabel;
     private Label errorLabel;
     private VBox formContainer;
+    private Dialog<Void> formDialog;
 
     private Vehicule selectedVehicule;
 
@@ -80,10 +82,7 @@ public class VehiculeManagementView {
         createTable();
         createForm();
 
-        Separator separator = new Separator();
-        separator.setStyle("-fx-padding: 10 0 10 0;");
-
-        root.getChildren().addAll(titleLabel, searchBar, vehiculeTable, separator, formContainer);
+        root.getChildren().addAll(titleLabel, searchBar, vehiculeTable);
         VBox.setVgrow(vehiculeTable, Priority.ALWAYS);
     }
 
@@ -361,6 +360,7 @@ public class VehiculeManagementView {
         UiIcons.apply(deleteButton, FontAwesomeSolid.TRASH_ALT, "#ffffff", 14);
         deleteButton.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
         deleteButton.setVisible(false);
+        deleteButton.setManaged(false);
 
         buttonBox.getChildren().addAll(deleteButton, cancelButton, saveButton);
 
@@ -373,6 +373,7 @@ public class VehiculeManagementView {
         UiIcons.apply(formTitleLabel, FontAwesomeSolid.PLUS, "#2878a5", 16);
         selectedVehicule = null;
         deleteButton.setVisible(false);
+        deleteButton.setManaged(false);
         showForm();
     }
 
@@ -400,15 +401,32 @@ public class VehiculeManagementView {
         actifCheckBox.setSelected(vehicule.isActif());
 
         deleteButton.setVisible(true);
+        deleteButton.setManaged(true);
         showForm();
     }
 
     private void showForm() {
         formContainer.setVisible(true);
         formContainer.setManaged(true);
+        if (formDialog == null) {
+            formDialog = FormModalDialog.create(root, formContainer, 760);
+            formDialog.setOnHidden(event -> resetForm());
+        }
+        formDialog.setTitle(formTitleLabel.getText());
+        if (!formDialog.isShowing()) {
+            formDialog.show();
+        }
     }
 
     public void hideForm() {
+        if (formDialog != null && formDialog.isShowing()) {
+            formDialog.close();
+        } else {
+            resetForm();
+        }
+    }
+
+    private void resetForm() {
         formContainer.setVisible(false);
         formContainer.setManaged(false);
         clearForm();
@@ -431,6 +449,10 @@ public class VehiculeManagementView {
     }
 
     public void showError(String message) {
+        if (formDialog == null || !formDialog.isShowing()) {
+            FormModalDialog.showError(root, message);
+            return;
+        }
         errorLabel.setText(message);
         errorLabel.setVisible(true);
     }
