@@ -12,6 +12,10 @@ import java.util.List;
 
 public class ClientDao {
 
+    private static final String NON_ADMIN_CLIENT_PREDICATE =
+            "NOT EXISTS (SELECT 1 FROM utilisateur u WHERE u.role = 'ADMIN' "
+                    + "AND (u.email = c.email OR u.idClient = c.idClient))";
+
     public static class EmailDejaUtiliseException extends RuntimeException {
         public EmailDejaUtiliseException() {
             super("Cette adresse email est déjà utilisée.");
@@ -137,7 +141,8 @@ public class ClientDao {
     // READ - Récupérer tous les clients
     public List<Client> getAll() {
         List<Client> clients = new ArrayList<>();
-        String sql = "SELECT * FROM client ORDER BY dateInscription DESC";
+        String sql = "SELECT c.* FROM client c WHERE " + NON_ADMIN_CLIENT_PREDICATE
+                + " ORDER BY c.dateInscription DESC";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              Statement stmt = conn.createStatement();
@@ -156,7 +161,8 @@ public class ClientDao {
     // READ - Récupérer les clients actifs uniquement
     public List<Client> getActiveClients() {
         List<Client> clients = new ArrayList<>();
-        String sql = "SELECT * FROM client WHERE actif = TRUE ORDER BY dateInscription DESC";
+        String sql = "SELECT c.* FROM client c WHERE c.actif = TRUE AND "
+                + NON_ADMIN_CLIENT_PREDICATE + " ORDER BY c.dateInscription DESC";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              Statement stmt = conn.createStatement();
@@ -175,7 +181,9 @@ public class ClientDao {
     // READ - Rechercher des clients par nom ou email
     public List<Client> search(String keyword) {
         List<Client> clients = new ArrayList<>();
-        String sql = "SELECT * FROM client WHERE nom LIKE ? OR prenom LIKE ? OR email LIKE ? OR telephone LIKE ?";
+        String sql = "SELECT c.* FROM client c WHERE "
+                + "(c.nom LIKE ? OR c.prenom LIKE ? OR c.email LIKE ? OR c.telephone LIKE ?) AND "
+                + NON_ADMIN_CLIENT_PREDICATE;
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -394,7 +402,7 @@ public class ClientDao {
 
     // Compter le nombre total de clients
     public int count() {
-        String sql = "SELECT COUNT(*) FROM client";
+        String sql = "SELECT COUNT(*) FROM client c WHERE " + NON_ADMIN_CLIENT_PREDICATE;
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              Statement stmt = conn.createStatement();

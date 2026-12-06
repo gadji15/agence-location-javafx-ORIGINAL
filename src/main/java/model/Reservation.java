@@ -17,6 +17,9 @@ public class Reservation {
     private String statut;
     private String lieuPriseEnCharge;
     private String lieuRetour;
+    private String nomClientAffichage;
+    private String vehiculeAffichage;
+    private String immatriculationAffichage;
 
     // Constructeur par défaut
     public Reservation() {}
@@ -77,6 +80,18 @@ public class Reservation {
 
     public String getLieuRetour() { return lieuRetour; }
     public void setLieuRetour(String lieuRetour) { this.lieuRetour = lieuRetour; }
+
+    // Champs transitoires chargés avec les réservations pour leur affichage en tableau.
+    public String getNomClientAffichage() { return nomClientAffichage; }
+    public void setNomClientAffichage(String nomClientAffichage) { this.nomClientAffichage = nomClientAffichage; }
+
+    public String getVehiculeAffichage() { return vehiculeAffichage; }
+    public void setVehiculeAffichage(String vehiculeAffichage) { this.vehiculeAffichage = vehiculeAffichage; }
+
+    public String getImmatriculationAffichage() { return immatriculationAffichage; }
+    public void setImmatriculationAffichage(String immatriculationAffichage) {
+        this.immatriculationAffichage = immatriculationAffichage;
+    }
 
     @Override
     public String toString() {

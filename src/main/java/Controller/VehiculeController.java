@@ -7,6 +7,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import model.Parking;
 import model.Vehicule;
+import utils.AsyncDataLoader;
 import view.VehiculeManagementView;
 
 import java.util.List;
@@ -34,7 +35,7 @@ public class VehiculeController {
         });
 
         initEventHandlers();
-        loadParkings();
+        loadInitialParkings();
         loadVehicules();
     }
 
@@ -58,22 +59,42 @@ public class VehiculeController {
     }
 
     private void loadVehicules() {
-        List<Vehicule> vehicules = vehiculeDAO.getAll();
-        view.refreshTable(vehicules);
+        AsyncDataLoader.loadTable(view.getVehiculeTable(), vehiculeDAO::getAll,
+                view::refreshTable, "Aucun véhicule à afficher.");
+    }
+
+    private void loadInitialParkings() {
+        Integer selectedParkingId = view.getParkingComboBox().getValue() == null
+                ? null
+                : view.getParkingComboBox().getValue().getIdParking();
+        view.getParkingComboBox().setPromptText("Chargement des parkings…");
+        AsyncDataLoader.load(parkingDAO::getAll, parkings -> {
+            view.getParkingComboBox().getItems().setAll(parkings);
+            view.getParkingComboBox().setPromptText("Sélectionner un parking...");
+            if (selectedParkingId != null) {
+                view.getParkingComboBox().getItems().stream()
+                        .filter(parking -> parking.getIdParking() == selectedParkingId)
+                        .findFirst()
+                        .ifPresent(parking -> view.getParkingComboBox().setValue(parking));
+            }
+        }, exception -> view.getParkingComboBox().setPromptText("Erreur de chargement. Réessayez."));
     }
 
     private void loadParkings() {
         Integer selectedParkingId = view.getParkingComboBox().getValue() == null
                 ? null
                 : view.getParkingComboBox().getValue().getIdParking();
-        List<Parking> parkings = parkingDAO.getAll();
-        view.getParkingComboBox().getItems().setAll(parkings);
-        if (selectedParkingId != null) {
-            view.getParkingComboBox().getItems().stream()
-                    .filter(parking -> parking.getIdParking() == selectedParkingId)
-                    .findFirst()
-                    .ifPresent(parking -> view.getParkingComboBox().setValue(parking));
-        }
+        view.getParkingComboBox().setPromptText("Chargement des parkings…");
+        AsyncDataLoader.load(parkingDAO::getAll, parkings -> {
+            view.getParkingComboBox().getItems().setAll(parkings);
+            view.getParkingComboBox().setPromptText("Sélectionner un parking...");
+            if (selectedParkingId != null) {
+                view.getParkingComboBox().getItems().stream()
+                        .filter(parking -> parking.getIdParking() == selectedParkingId)
+                        .findFirst()
+                        .ifPresent(parking -> view.getParkingComboBox().setValue(parking));
+            }
+        }, exception -> view.getParkingComboBox().setPromptText("Erreur de chargement. Réessayez."));
     }
 
     private void searchVehicules() {
@@ -81,8 +102,8 @@ public class VehiculeController {
         if (keyword.isEmpty()) {
             loadVehicules();
         } else {
-            List<Vehicule> vehicules = vehiculeDAO.search(keyword);
-            view.refreshTable(vehicules);
+            AsyncDataLoader.loadTable(view.getVehiculeTable(), () -> vehiculeDAO.search(keyword),
+                    view::refreshTable, "Aucun véhicule trouvé.");
         }
     }
 

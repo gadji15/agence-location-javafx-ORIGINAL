@@ -6,6 +6,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.text.Text;
 import model.Client;
+import utils.FormModalDialog;
 import utils.InputValidator;
 import utils.UiIcons;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
@@ -37,6 +38,10 @@ public class ClientProfilView {
 
     // ===== COMPOSANTS POUR CHANGEMENT DE MOT DE PASSE =====
     private VBox passwordContainer;
+    private Dialog<Void> profileDialog;
+    private Dialog<Void> passwordDialog;
+    private int profileFormIndex = -1;
+    private boolean profileDialogClosedExplicitly;
     private PasswordField currentPasswordField;
     private PasswordField newPasswordField;
     private PasswordField confirmPasswordField;
@@ -56,6 +61,7 @@ public class ClientProfilView {
 
     private ProfilCallback callback;
     private boolean isEditing = false;
+    private boolean profileLoaded;
 
     public ClientProfilView() {
         initUI();
@@ -86,7 +92,7 @@ public class ClientProfilView {
         VBox formSection = createProfilForm();
 
         // Section changement de mot de passe
-        VBox passwordSection = createPasswordSection();
+        createPasswordSection();
 
         // Message d'erreur global
         errorLabel = new Label();
@@ -99,13 +105,20 @@ public class ClientProfilView {
         successLabel.setManaged(false);
         successLabel.setVisible(false);
 
+        formContainer.getChildren().add(errorLabel);
+
+        changePasswordButton = new Button("Changer le mot de passe");
+        UiIcons.apply(changePasswordButton, FontAwesomeSolid.LOCK, "#ffffff", 14);
+        changePasswordButton.setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
+        changePasswordButton.setDisable(true);
+        changePasswordButton.setOnAction(event -> openPasswordDialog());
+
         // Assemblage du contenu
         contentContainer.getChildren().addAll(
                 titleLabel,
                 subtitleLabel,
                 formSection,
-                passwordSection,
-                errorLabel,
+                changePasswordButton,
                 successLabel
         );
 
@@ -228,6 +241,7 @@ public class ClientProfilView {
         modifierButton = new Button("Modifier");
         UiIcons.apply(modifierButton, FontAwesomeSolid.EDIT, "#ffffff", 14);
         modifierButton.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 25; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
+        modifierButton.setDisable(true);
         modifierButton.setOnAction(e -> {
             if (callback != null) callback.onModifier();
         });
@@ -358,7 +372,7 @@ public class ClientProfilView {
         cancelPasswordButton = new Button("Annuler");
         UiIcons.apply(cancelPasswordButton, FontAwesomeSolid.TIMES, "#ffffff", 14);
         cancelPasswordButton.setStyle("-fx-background-color: #95a5a6; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand;");
-        cancelPasswordButton.setOnAction(e -> clearPasswordFields());
+        cancelPasswordButton.setOnAction(e -> closePasswordDialog());
 
         passwordButtonBox.getChildren().addAll(cancelPasswordButton, savePasswordButton);
 
@@ -373,6 +387,10 @@ public class ClientProfilView {
             System.out.println("❌ Client null dans displayClient()");
             return;
         }
+
+        profileLoaded = true;
+        modifierButton.setDisable(false);
+        changePasswordButton.setDisable(false);
 
         System.out.println("📋 Affichage du client: " + client.getPrenom() + " " + client.getNom());
 
@@ -439,6 +457,97 @@ public class ClientProfilView {
         modifierButton.setVisible(!editing);
         saveButton.setVisible(editing);
         cancelButton.setVisible(editing);
+    }
+
+    public void setProfileLoading(boolean loading) {
+        modifierButton.setDisable(loading || !profileLoaded);
+        changePasswordButton.setDisable(loading || !profileLoaded);
+        if (loading) {
+            successLabel.setText("Chargement du profil…");
+            successLabel.setStyle("-fx-text-fill: #64748b; -fx-font-size: 13; -fx-font-weight: 500; -fx-padding: 10 0 0 0;");
+            successLabel.setManaged(true);
+            successLabel.setVisible(true);
+        } else if ("Chargement du profil…".equals(successLabel.getText())) {
+            successLabel.setManaged(false);
+            successLabel.setVisible(false);
+        }
+    }
+
+    public void openProfileDialog() {
+        if (profileDialog != null && profileDialog.isShowing()) {
+            return;
+        }
+
+        if (root.getScene() == null) {
+            throw new IllegalStateException("La page Profil doit être affichée avant l'ouverture du formulaire.");
+        }
+
+        profileFormIndex = contentContainer.getChildren().indexOf(formContainer);
+        contentContainer.getChildren().remove(formContainer);
+        try {
+            profileDialog = FormModalDialog.create(root, formContainer, 760);
+        } catch (RuntimeException exception) {
+            restoreProfileForm();
+            throw exception;
+        }
+
+        profileDialog.setTitle("Modifier mes informations");
+        profileDialog.setOnHidden(event -> {
+            Dialog<Void> closedDialog = profileDialog;
+            if (closedDialog != null) {
+                closedDialog.getDialogPane().setContent(null);
+            }
+            restoreProfileForm();
+            profileDialog = null;
+            boolean explicitlyClosed = profileDialogClosedExplicitly;
+            profileDialogClosedExplicitly = false;
+            if (!explicitlyClosed && callback != null) {
+                callback.onCancel();
+            }
+        });
+        profileDialog.showAndWait();
+    }
+
+    public void closeProfileDialog() {
+        if (profileDialog != null) {
+            profileDialogClosedExplicitly = true;
+            profileDialog.close();
+        }
+    }
+
+    private void restoreProfileForm() {
+        if (formContainer.getParent() != contentContainer) {
+            int index = profileFormIndex < 0 ? 2 : Math.min(profileFormIndex, contentContainer.getChildren().size());
+            contentContainer.getChildren().add(index, formContainer);
+        }
+        profileFormIndex = -1;
+    }
+
+    private void openPasswordDialog() {
+        if (passwordDialog != null && passwordDialog.isShowing()) {
+            return;
+        }
+
+        clearPasswordFields();
+        passwordDialog = FormModalDialog.create(root, passwordContainer, 520);
+        passwordDialog.setTitle("Changer le mot de passe");
+        passwordDialog.setOnHidden(event -> {
+            Dialog<Void> closedDialog = passwordDialog;
+            if (closedDialog != null) {
+                closedDialog.getDialogPane().setContent(null);
+            }
+            clearPasswordFields();
+            passwordDialog = null;
+        });
+        passwordDialog.showAndWait();
+    }
+
+    public void closePasswordDialog() {
+        if (passwordDialog != null) {
+            passwordDialog.close();
+        } else {
+            clearPasswordFields();
+        }
     }
 
     public void clearPasswordFields() {

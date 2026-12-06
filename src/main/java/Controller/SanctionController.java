@@ -8,6 +8,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import model.Client;
 import model.Sanction;
+import utils.AsyncDataLoader;
 import view.SanctionManagementView;
 
 import java.util.List;
@@ -83,9 +84,10 @@ public class SanctionController {
     }
 
     private void loadSanctions() {
-        List<Sanction> sanctions = sanctionDAO.getAll();
-        view.refreshTable(sanctions);
-        updateStats(sanctions);
+        AsyncDataLoader.loadTable(view.getSanctionTable(), sanctionDAO::getAll, sanctions -> {
+            view.refreshTable(sanctions);
+            updateStats(sanctions);
+        }, "Aucune sanction à afficher.");
     }
 
     private void searchSanctions() {
@@ -93,24 +95,22 @@ public class SanctionController {
         if (keyword.isEmpty()) {
             loadSanctions();
         } else {
-            List<Sanction> sanctions = sanctionDAO.search(keyword);
-            view.refreshTable(sanctions);
-            updateStats(sanctions);
+            AsyncDataLoader.loadTable(view.getSanctionTable(), () -> sanctionDAO.search(keyword), sanctions -> {
+                view.refreshTable(sanctions);
+                updateStats(sanctions);
+            }, "Aucune sanction trouvée.");
         }
     }
 
     private void filterByStatut() {
         String statut = view.getStatutFilterComboBox().getValue();
-        List<Sanction> sanctions;
-
-        if (statut == null || "Tous".equals(statut)) {
-            sanctions = sanctionDAO.getAll();
-        } else {
-            sanctions = sanctionDAO.getByStatut(statut);
-        }
-
-        view.refreshTable(sanctions);
-        updateStats(sanctions);
+        AsyncDataLoader.loadTable(view.getSanctionTable(),
+                () -> statut == null || "Tous".equals(statut)
+                        ? sanctionDAO.getAll()
+                        : sanctionDAO.getByStatut(statut), sanctions -> {
+                    view.refreshTable(sanctions);
+                    updateStats(sanctions);
+                }, "Aucune sanction à afficher.");
     }
 
     private void saveOrUpdateSanction() {

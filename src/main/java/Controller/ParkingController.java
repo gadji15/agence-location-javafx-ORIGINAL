@@ -4,6 +4,7 @@ import dao.ParkingDAO;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import model.Parking;
+import utils.AsyncDataLoader;
 import view.ParkingManagementView;
 
 import java.util.List;
@@ -41,8 +42,8 @@ public class ParkingController {
     }
 
     private void loadParkings() {
-        List<Parking> parkings = parkingDAO.getAll();
-        view.refreshTable(parkings);
+        AsyncDataLoader.loadTable(view.getParkingTable(), parkingDAO::getAll,
+                view::refreshTable, "Aucun parking à afficher.");
     }
 
     private void searchParkings() {
@@ -50,8 +51,8 @@ public class ParkingController {
         if (keyword.isEmpty()) {
             loadParkings();
         } else {
-            List<Parking> parkings = parkingDAO.search(keyword);
-            view.refreshTable(parkings);
+            AsyncDataLoader.loadTable(view.getParkingTable(), () -> parkingDAO.search(keyword),
+                    view::refreshTable, "Aucun parking trouvé.");
         }
     }
 

@@ -4,6 +4,7 @@ import dao.*;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import model.*;
+import utils.AsyncDataLoader;
 import utils.FormatUtil;
 import utils.NotificationManager;
 import utils.PDFGenerator;
@@ -67,9 +68,10 @@ public class FactureController {
     }
 
     private void loadFactures() {
-        List<Facture> factures = factureDAO.getAll();
-        view.refreshTable(factures);
-        updateStats(factures);
+        AsyncDataLoader.loadTable(view.getFactureTable(), factureDAO::getAll, factures -> {
+            view.refreshTable(factures);
+            updateStats(factures);
+        }, "Aucune facture à afficher.");
     }
 
     private void searchFactures() {
@@ -77,24 +79,22 @@ public class FactureController {
         if (keyword.isEmpty()) {
             loadFactures();
         } else {
-            List<Facture> factures = factureDAO.search(keyword);
-            view.refreshTable(factures);
-            updateStats(factures);
+            AsyncDataLoader.loadTable(view.getFactureTable(), () -> factureDAO.search(keyword), factures -> {
+                view.refreshTable(factures);
+                updateStats(factures);
+            }, "Aucune facture trouvée.");
         }
     }
 
     private void filterByStatut() {
         String statut = view.getStatutFilterComboBox().getValue();
-        List<Facture> factures;
-
-        if (statut == null || "Tous".equals(statut)) {
-            factures = factureDAO.getAll();
-        } else {
-            factures = factureDAO.getByStatut(statut);
-        }
-
-        view.refreshTable(factures);
-        updateStats(factures);
+        AsyncDataLoader.loadTable(view.getFactureTable(),
+                () -> statut == null || "Tous".equals(statut)
+                        ? factureDAO.getAll()
+                        : factureDAO.getByStatut(statut), factures -> {
+                    view.refreshTable(factures);
+                    updateStats(factures);
+                }, "Aucune facture à afficher.");
     }
 
     // ===== OUVRIR LE DIALOGUE DE PAIEMENT =====

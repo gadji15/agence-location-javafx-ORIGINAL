@@ -5,6 +5,7 @@ import dao.ClientDao;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import model.Client;
+import utils.AsyncDataLoader;
 import utils.InputValidator;
 import view.ClientManagementView;
 
@@ -43,8 +44,8 @@ public class ClientController {
     }
 
     private void loadClients() {
-        List<Client> clients = clientDAO.getAll();
-        view.refreshTable(clients);
+        AsyncDataLoader.loadTable(view.getClientTable(), clientDAO::getAll,
+                view::refreshTable, "Aucun client à afficher.");
     }
 
     private void searchClients() {
@@ -52,8 +53,8 @@ public class ClientController {
         if (keyword.isEmpty()) {
             loadClients();
         } else {
-            List<Client> clients = clientDAO.search(keyword);
-            view.refreshTable(clients);
+            AsyncDataLoader.loadTable(view.getClientTable(), () -> clientDAO.search(keyword),
+                    view::refreshTable, "Aucun client trouvé.");
         }
     }
 

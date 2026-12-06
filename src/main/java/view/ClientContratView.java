@@ -1,17 +1,11 @@
 package view;
 
-import dao.ClientDao;
-import dao.ReservationDAO;
-import dao.VehiculeDAO;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import model.Client;
 import model.Contrat;
-import model.Reservation;
-import model.Vehicule;
 import utils.FormatUtil;
 import utils.UiIcons;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
@@ -22,6 +16,7 @@ import java.util.List;
 public class ClientContratView {
 
     private VBox root;
+    private HBox statsBar;
 
     // ===== COMPOSANTS DE RECHERCHE =====
     private TextField searchField;
@@ -43,11 +38,6 @@ public class ClientContratView {
     private TableColumn<Contrat, String> colKilometrage;
     private TableColumn<Contrat, String> colStatut;
 
-    // ===== DAO =====
-    private ReservationDAO reservationDAO;
-    private VehiculeDAO vehiculeDAO;
-    private ClientDao clientDAO;
-
     // ===== FORMATTEUR DE DATE =====
     private DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
@@ -61,9 +51,6 @@ public class ClientContratView {
     private ContratCallback callback;
 
     public ClientContratView() {
-        this.reservationDAO = new ReservationDAO();
-        this.vehiculeDAO = new VehiculeDAO();
-        this.clientDAO = new ClientDao();
         initUI();
     }
 
@@ -84,7 +71,7 @@ public class ClientContratView {
         createTable();
 
         // Statistiques
-        HBox statsBar = createStatsBar();
+        statsBar = createStatsBar();
 
         // Assemblage
         root.getChildren().addAll(
@@ -141,6 +128,7 @@ public class ClientContratView {
 
     private void createTable() {
         contratTable = new TableView<>();
+        contratTable.setPlaceholder(new Label("Aucun contrat à afficher."));
         contratTable.setPrefHeight(350);
         contratTable.getStyleClass().add("table-view");
 
@@ -156,12 +144,8 @@ public class ClientContratView {
 
         // ===== COLONNE VÉHICULE (avec marque + modèle) =====
         colVehicule = new TableColumn<>("Véhicule");
-        colVehicule.setCellValueFactory(data -> {
-            Reservation r = reservationDAO.getById(data.getValue().getIdReservation());
-            if (r == null) return new SimpleStringProperty("N/A");
-            Vehicule v = vehiculeDAO.getById(r.getIdVehicule());
-            return new SimpleStringProperty(v != null ? v.getMarque() + " " + v.getModele() : "N/A");
-        });
+        colVehicule.setCellValueFactory(data -> new SimpleStringProperty(
+                displayValue(data.getValue().getVehiculeAffichage(), "N/A")));
         colVehicule.setPrefWidth(150);
 
         // Colonne Date signature
@@ -264,6 +248,11 @@ public class ClientContratView {
                 colMontantProvisoire, colMontantFinal,
                 colEtatRetour, colKilometrage, colStatut
         );
+        TableViewSupport.configureResponsive(contratTable);
+    }
+
+    private String displayValue(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
     }
 
     private HBox createStatsBar() {
@@ -304,14 +293,11 @@ public class ClientContratView {
     }
 
     public void refreshTable(List<Contrat> contrats) {
-        contratTable.getItems().clear();
-        if (contrats != null) {
-            contratTable.getItems().addAll(contrats);
-        }
+        contratTable.getItems().setAll(contrats == null ? List.of() : contrats);
     }
 
     public void updateStats(int total, int enCours, int termines, int resilies) {
-        for (javafx.scene.Node node : ((HBox) root.getChildren().get(2)).getChildren()) {
+        for (javafx.scene.Node node : statsBar.getChildren()) {
             if (node instanceof Label) {
                 Label label = (Label) node;
                 String id = label.getId();

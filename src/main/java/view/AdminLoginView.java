@@ -111,7 +111,9 @@ public class AdminLoginView {
         loginButton.getStyleClass().add("login-button");
         loginButton.setMaxWidth(Double.MAX_VALUE);
         loginButton.setPrefHeight(35);
-        loginButton.setDefaultButton(true);
+        // Entrée est gérée explicitement par le contrôleur sur les champs,
+        // pour éviter une seconde soumission implicite du bouton par défaut.
+        loginButton.setDefaultButton(false);
 
         // Message d'erreur / succès
         errorLabel = new Label();

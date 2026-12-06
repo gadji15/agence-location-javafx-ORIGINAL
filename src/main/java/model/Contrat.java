@@ -28,6 +28,8 @@ public class Contrat {
     private double fraisRetard;
     private double fraisDegradation;
     private double remise;
+    private String nomClientAffichage;
+    private String vehiculeAffichage;
 
     // Constructeur par défaut
     public Contrat() {}
@@ -117,6 +119,13 @@ public class Contrat {
 
     public double getRemise() { return remise; }
     public void setRemise(double remise) { this.remise = remise; }
+
+    // Champs transitoires chargés avec les contrats pour leur affichage en tableau.
+    public String getNomClientAffichage() { return nomClientAffichage; }
+    public void setNomClientAffichage(String nomClientAffichage) { this.nomClientAffichage = nomClientAffichage; }
+
+    public String getVehiculeAffichage() { return vehiculeAffichage; }
+    public void setVehiculeAffichage(String vehiculeAffichage) { this.vehiculeAffichage = vehiculeAffichage; }
 
     @Override
     public String toString() {

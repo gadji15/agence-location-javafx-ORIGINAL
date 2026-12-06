@@ -122,6 +122,7 @@ public class VehiculeManagementView {
 
     private void createTable() {
         vehiculeTable = new TableView<>();
+        vehiculeTable.setPlaceholder(new Label("Aucun véhicule à afficher."));
         vehiculeTable.setPrefHeight(300);
         vehiculeTable.getStyleClass().add("table-view");
 
@@ -217,6 +218,7 @@ public class VehiculeManagementView {
 
         vehiculeTable.getColumns().addAll(colId, colMarque, colModele, colAnnee, colImmatriculation,
                 colCarburant, colKilometrage, colPrix, colStatut, colActions);
+        TableViewSupport.configureResponsive(vehiculeTable);
     }
 
     public void setDeleteCallback(DeleteCallback callback) {
@@ -463,10 +465,7 @@ public class VehiculeManagementView {
     }
 
     public void refreshTable(List<Vehicule> vehicules) {
-        vehiculeTable.getItems().clear();
-        if (vehicules != null) {
-            vehiculeTable.getItems().addAll(vehicules);
-        }
+        vehiculeTable.getItems().setAll(vehicules == null ? List.of() : vehicules);
     }
 
     // ===== GETTERS =====

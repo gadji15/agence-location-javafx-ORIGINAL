@@ -2,6 +2,7 @@ package Controller;
 
 import dao.VehiculeDAO;
 import model.Vehicule;
+import utils.AsyncDataLoader;
 import view.ClientVehiculeView;
 
 import java.util.List;
@@ -61,10 +62,11 @@ public class ClientVehiculeController {
     }
 
     private void loadVehicules() {
-        List<Vehicule> vehicules = vehiculeDAO.getAll();
-        view.refreshTable(vehicules);
-        updateStats(vehicules);
-        System.out.println("🚗 " + vehicules.size() + " véhicules chargés");
+        AsyncDataLoader.loadTable(view.getVehiculeTable(), vehiculeDAO::getAll, vehicules -> {
+            view.refreshTable(vehicules);
+            updateStats(vehicules);
+            System.out.println("🚗 " + vehicules.size() + " véhicules chargés");
+        }, "Aucun véhicule à afficher.");
     }
 
     private void searchVehicules() {
@@ -72,26 +74,25 @@ public class ClientVehiculeController {
         if (keyword.isEmpty()) {
             loadVehicules();
         } else {
-            List<Vehicule> vehicules = vehiculeDAO.search(keyword);
-            view.refreshTable(vehicules);
-            updateStats(vehicules);
+            AsyncDataLoader.loadTable(view.getVehiculeTable(), () -> vehiculeDAO.search(keyword), vehicules -> {
+                view.refreshTable(vehicules);
+                updateStats(vehicules);
+            }, "Aucun véhicule trouvé.");
         }
     }
 
     private void filterByStatut() {
         String statut = view.getStatutFilterComboBox().getValue();
-        List<Vehicule> vehicules;
-
-        if (statut == null || "Tous".equals(statut)) {
-            vehicules = vehiculeDAO.getAll();
-        } else {
-            // Filtrer manuellement par statut
-            vehicules = vehiculeDAO.getAll();
-            vehicules.removeIf(v -> !v.getStatut().equals(statut));
-        }
-
-        view.refreshTable(vehicules);
-        updateStats(vehicules);
+        AsyncDataLoader.loadTable(view.getVehiculeTable(), () -> {
+            List<Vehicule> vehicules = vehiculeDAO.getAll();
+            if (statut != null && !"Tous".equals(statut)) {
+                vehicules.removeIf(vehicule -> !vehicule.getStatut().equals(statut));
+            }
+            return vehicules;
+        }, vehicules -> {
+            view.refreshTable(vehicules);
+            updateStats(vehicules);
+        }, "Aucun véhicule à afficher.");
     }
 
     private void updateStats(List<Vehicule> vehicules) {

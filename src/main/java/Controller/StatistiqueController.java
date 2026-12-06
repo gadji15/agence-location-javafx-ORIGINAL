@@ -9,8 +9,10 @@ import javafx.scene.chart.XYChart;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Label;
+import utils.AsyncDataLoader;
 import utils.FormatUtil;
 import view.StatistiqueView;
+import view.TableViewSupport;
 
 import java.sql.SQLException;
 import java.text.NumberFormat;
@@ -28,6 +30,25 @@ public class StatistiqueController {
     private final StatistiqueView view;
     private final StatistiqueDAO statistiqueDAO;
     private final NumberFormat numberFormat;
+    private int requestGeneration;
+
+    private static final class StatsSnapshot {
+        private final Map<String, Object> generalStats;
+        private final List<Map<String, Object>> monthlyEvolution;
+        private final Map<String, Integer> statusDistribution;
+        private final List<Map<String, Object>> topVehicles;
+        private final List<Map<String, Object>> topClients;
+
+        private StatsSnapshot(Map<String, Object> generalStats, List<Map<String, Object>> monthlyEvolution,
+                              Map<String, Integer> statusDistribution, List<Map<String, Object>> topVehicles,
+                              List<Map<String, Object>> topClients) {
+            this.generalStats = generalStats;
+            this.monthlyEvolution = monthlyEvolution;
+            this.statusDistribution = statusDistribution;
+            this.topVehicles = topVehicles;
+            this.topClients = topClients;
+        }
+    }
 
     public StatistiqueController(StatistiqueView view) {
         this.view = view;
@@ -47,7 +68,25 @@ public class StatistiqueController {
         Integer yearSelection = view.getAnneeComboBox().getValue();
         int year = yearSelection == null ? java.time.Year.now().getValue() : yearSelection;
         Integer month = selectedMonth();
+        int generation = ++requestGeneration;
+        view.setDataStatus("Chargement des statistiques…", false);
 
+        AsyncDataLoader.load(() -> queryStats(year, month), snapshot -> {
+            if (generation != requestGeneration) return;
+            loadGeneralStats(snapshot.generalStats);
+            loadMonthlyChart(snapshot.monthlyEvolution, year, month);
+            loadPieChart(snapshot.statusDistribution);
+            loadTopVehicules(snapshot.topVehicles);
+            loadTopClients(snapshot.topClients);
+            view.setDataStatus("", false);
+        }, exception -> {
+            if (generation != requestGeneration) return;
+            clearDashboard();
+            view.setDataStatus("Impossible de charger les statistiques : " + exception.getMessage(), true);
+        });
+    }
+
+    private StatsSnapshot queryStats(int year, Integer month) {
         try {
             Map<String, Object> generalStats = statistiqueDAO.getGeneralStats(year, month);
             List<Map<String, Object>> monthlyEvolution = statistiqueDAO.getMonthlyEvolution(year, month);
@@ -55,16 +94,9 @@ public class StatistiqueController {
                     statistiqueDAO.getReservationStatusDistribution(year, month);
             List<Map<String, Object>> topVehicles = statistiqueDAO.getTopVehicules(year, month);
             List<Map<String, Object>> topClients = statistiqueDAO.getTopClients(year, month);
-
-            loadGeneralStats(generalStats);
-            loadMonthlyChart(monthlyEvolution, year, month);
-            loadPieChart(statusDistribution);
-            loadTopVehicules(topVehicles);
-            loadTopClients(topClients);
-            view.setDataStatus("", false);
-        } catch (SQLException | RuntimeException e) {
-            clearDashboard();
-            view.setDataStatus("Impossible de charger les statistiques : " + e.getMessage(), true);
+            return new StatsSnapshot(generalStats, monthlyEvolution, statusDistribution, topVehicles, topClients);
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Échec de lecture des statistiques.", exception);
         }
     }
 
@@ -142,6 +174,7 @@ public class StatistiqueController {
         TableColumn<Map<String, Object>, Object> rentalsColumn =
                 column("Locations", "nb_locations", 100);
         table.getColumns().addAll(makeColumn, modelColumn, plateColumn, rentalsColumn);
+        TableViewSupport.configureResponsive(table);
     }
 
     private void loadTopClients(List<Map<String, Object>> topClients) {
@@ -155,6 +188,7 @@ public class StatistiqueController {
         TableColumn<Map<String, Object>, Object> reservationsColumn =
                 column("Réservations", "nb_reservations", 100);
         table.getColumns().addAll(nameColumn, firstNameColumn, emailColumn, reservationsColumn);
+        TableViewSupport.configureResponsive(table);
     }
 
     private TableColumn<Map<String, Object>, Object> column(String title, String key, double width) {

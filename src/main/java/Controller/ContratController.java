@@ -15,6 +15,7 @@ import model.Facture;
 import model.Reservation;
 import model.Sanction;
 import model.Vehicule;
+import utils.AsyncDataLoader;
 import utils.FormatUtil;
 import utils.NotificationManager;
 import utils.PDFGenerator;
@@ -77,9 +78,10 @@ public class ContratController {
     }
 
     private void loadContrats() {
-        List<Contrat> contrats = contratDAO.getAll();
-        view.refreshTable(contrats);
-        System.out.println("📄 " + contrats.size() + " contrats chargés");
+        AsyncDataLoader.loadTable(view.getContratTable(), contratDAO::getAll, contrats -> {
+            view.refreshTable(contrats);
+            System.out.println("📄 " + contrats.size() + " contrats chargés");
+        }, "Aucun contrat à afficher.");
     }
 
     private void searchContrats() {
@@ -87,28 +89,20 @@ public class ContratController {
         if (keyword.isEmpty()) {
             loadContrats();
         } else {
-            List<Contrat> contrats = contratDAO.search(keyword);
-            view.refreshTable(contrats);
+            AsyncDataLoader.loadTable(view.getContratTable(), () -> contratDAO.search(keyword),
+                    view::refreshTable, "Aucun contrat trouvé.");
         }
     }
 
     private void filterContrats() {
         String filter = view.getFilterComboBox().getValue();
-        List<Contrat> contrats;
-
-        if (filter == null || "Tous".equals(filter)) {
-            contrats = contratDAO.getAll();
-        } else if ("En cours".equals(filter)) {
-            contrats = contratDAO.getByStatut(Contrat.STATUT_EN_COURS);
-        } else if ("Terminés".equals(filter)) {
-            contrats = contratDAO.getByStatut(Contrat.STATUT_TERMINE);
-        } else if ("Résiliés".equals(filter)) {
-            contrats = contratDAO.getByStatut(Contrat.STATUT_RESILIE);
-        } else {
-            contrats = contratDAO.getAll();
-        }
-
-        view.refreshTable(contrats);
+        AsyncDataLoader.loadTable(view.getContratTable(), () -> {
+            if (filter == null || "Tous".equals(filter)) return contratDAO.getAll();
+            if ("En cours".equals(filter)) return contratDAO.getByStatut(Contrat.STATUT_EN_COURS);
+            if ("Terminés".equals(filter)) return contratDAO.getByStatut(Contrat.STATUT_TERMINE);
+            if ("Résiliés".equals(filter)) return contratDAO.getByStatut(Contrat.STATUT_RESILIE);
+            return contratDAO.getAll();
+        }, view::refreshTable, "Aucun contrat à afficher.");
     }
 
     // ===== CLÔTURE DU CONTRAT AVEC GÉNÉRATION AUTO FACTURE + SANCTION =====

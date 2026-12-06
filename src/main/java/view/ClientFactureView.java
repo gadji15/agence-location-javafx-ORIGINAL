@@ -16,6 +16,7 @@ import java.util.List;
 public class ClientFactureView {
 
     private VBox root;
+    private HBox statsBar;
 
     // ===== COMPOSANTS DE RECHERCHE =====
     private TextField searchField;
@@ -68,7 +69,7 @@ public class ClientFactureView {
         createTable();
 
         // Statistiques
-        HBox statsBar = createStatsBar();
+        statsBar = createStatsBar();
 
         // Assemblage
         root.getChildren().addAll(
@@ -127,6 +128,7 @@ public class ClientFactureView {
 
     private void createTable() {
         factureTable = new TableView<>();
+        factureTable.setPlaceholder(new Label("Aucune facture à afficher."));
         factureTable.setPrefHeight(350);
         factureTable.getStyleClass().add("table-view");
 
@@ -223,6 +225,7 @@ public class ClientFactureView {
 
         factureTable.getColumns().addAll(colId, colContrat, colDateEmission, colMontant,
                 colResteAPayer, colStatut, colDatePaiement, colActions);
+        TableViewSupport.configureResponsive(factureTable);
     }
 
     private HBox createStatsBar() {
@@ -258,14 +261,11 @@ public class ClientFactureView {
     }
 
     public void refreshTable(List<Facture> factures) {
-        factureTable.getItems().clear();
-        if (factures != null) {
-            factureTable.getItems().addAll(factures);
-        }
+        factureTable.getItems().setAll(factures == null ? List.of() : factures);
     }
 
     public void updateStats(int total, int payees, int impayees) {
-        for (javafx.scene.Node node : ((HBox) root.getChildren().get(2)).getChildren()) {
+        for (javafx.scene.Node node : statsBar.getChildren()) {
             if (node instanceof Label) {
                 Label label = (Label) node;
                 String id = label.getId();

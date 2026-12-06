@@ -15,6 +15,7 @@ import java.util.List;
 public class PaiementManagementView {
 
     private VBox root;
+    private HBox statsBar;
 
     // ===== COMPOSANTS DE RECHERCHE =====
     private TextField searchField;
@@ -50,7 +51,7 @@ public class PaiementManagementView {
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         FlowPane searchBar = createSearchBar();
-        HBox statsBar = createStatsBar();
+        statsBar = createStatsBar();
         createTable();
 
         root.getChildren().addAll(titleLabel, searchBar, statsBar, paiementTable);
@@ -127,6 +128,7 @@ public class PaiementManagementView {
 
     private void createTable() {
         paiementTable = new TableView<>();
+        paiementTable.setPlaceholder(new Label("Aucun paiement à afficher."));
         paiementTable.setPrefHeight(350);
         paiementTable.getStyleClass().add("table-view");
 
@@ -190,17 +192,15 @@ public class PaiementManagementView {
 
         paiementTable.getColumns().addAll(
                 colId, colFacture, colMode, colStatut, colMontant, colDevise, colDate, colReference, colNotes);
+        TableViewSupport.configureResponsive(paiementTable);
     }
 
     public void refreshTable(List<Paiement> paiements) {
-        paiementTable.getItems().clear();
-        if (paiements != null) {
-            paiementTable.getItems().addAll(paiements);
-        }
+        paiementTable.getItems().setAll(paiements == null ? List.of() : paiements);
     }
 
     public void updateStats(int total, double montantTotal, int especes, int mobiles) {
-        for (javafx.scene.Node node : ((HBox) root.getChildren().get(2)).getChildren()) {
+        for (javafx.scene.Node node : statsBar.getChildren()) {
             if (node instanceof Label) {
                 Label label = (Label) node;
                 String id = label.getId();

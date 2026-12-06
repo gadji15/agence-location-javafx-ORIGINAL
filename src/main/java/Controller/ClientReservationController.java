@@ -8,6 +8,7 @@ import javafx.scene.control.ButtonType;
 import model.Parking;
 import model.Reservation;
 import model.Vehicule;
+import utils.AsyncDataLoader;
 import utils.EmailSender;
 import utils.NotificationManager;
 import utils.SessionManager;
@@ -36,9 +37,9 @@ public class ClientReservationController {
         System.out.println("✅ ClientReservationController créé pour client ID: " + clientId);
 
         initEventHandlers();
-        loadReservations();
-        loadVehicules();
-        loadParkings();  // ← AJOUTÉ
+        loadInitialReservations();
+        loadInitialVehicules();
+        loadInitialParkings();
     }
 
     private void initEventHandlers() {
@@ -78,10 +79,15 @@ public class ClientReservationController {
     }
 
     private void loadReservations() {
-        List<Reservation> reservations = reservationDAO.getByClient(clientId);
-        view.refreshTable(reservations);
-        updateStats(reservations);
-        System.out.println("📋 " + reservations.size() + " réservations chargées pour le client " + clientId);
+        AsyncDataLoader.loadTable(view.getReservationTable(), () -> reservationDAO.getByClient(clientId), reservations -> {
+            view.refreshTable(reservations);
+            updateStats(reservations);
+            System.out.println("📋 " + reservations.size() + " réservations chargées pour le client " + clientId);
+        }, "Aucune réservation à afficher.");
+    }
+
+    private void loadInitialReservations() {
+        loadReservations();
     }
 
     private void searchReservations() {
@@ -89,26 +95,28 @@ public class ClientReservationController {
         if (keyword.isEmpty()) {
             loadReservations();
         } else {
-            List<Reservation> reservations = reservationDAO.search(keyword);
-            reservations.removeIf(r -> r.getIdClient() != clientId);
-            view.refreshTable(reservations);
-            updateStats(reservations);
+            AsyncDataLoader.loadTable(view.getReservationTable(), () -> {
+                List<Reservation> reservations = reservationDAO.search(keyword);
+                reservations.removeIf(reservation -> reservation.getIdClient() != clientId);
+                return reservations;
+            }, reservations -> {
+                view.refreshTable(reservations);
+                updateStats(reservations);
+            }, "Aucune réservation trouvée.");
         }
     }
 
     private void filterByStatut() {
         String statut = view.getStatutFilterComboBox().getValue();
-        List<Reservation> reservations;
-
-        if (statut == null || "Tous".equals(statut)) {
-            reservations = reservationDAO.getByClient(clientId);
-        } else {
-            reservations = reservationDAO.getByStatut(statut);
-            reservations.removeIf(r -> r.getIdClient() != clientId);
-        }
-
-        view.refreshTable(reservations);
-        updateStats(reservations);
+        AsyncDataLoader.loadTable(view.getReservationTable(), () -> {
+            if (statut == null || "Tous".equals(statut)) return reservationDAO.getByClient(clientId);
+            List<Reservation> reservations = reservationDAO.getByStatut(statut);
+            reservations.removeIf(reservation -> reservation.getIdClient() != clientId);
+            return reservations;
+        }, reservations -> {
+            view.refreshTable(reservations);
+            updateStats(reservations);
+        }, "Aucune réservation à afficher.");
     }
 
     private void loadVehicules() {
@@ -117,10 +125,20 @@ public class ClientReservationController {
         System.out.println("🚗 " + vehicules.size() + " véhicules disponibles chargés");
     }
 
+    private void loadInitialVehicules() {
+        view.getVehiculeComboBox().setPromptText("Chargement des véhicules…");
+        AsyncDataLoader.load(() -> vehiculeDAO.getAvailableVehicules(), vehicules -> {
+            view.loadVehicules(vehicules);
+            view.getVehiculeComboBox().setPromptText("Sélectionner un véhicule...");
+            System.out.println("🚗 " + vehicules.size() + " véhicules disponibles chargés");
+        }, exception -> view.getVehiculeComboBox().setPromptText("Erreur de chargement. Réessayez."));
+    }
+
     public void preparerFormulairePour(Vehicule vehicule) {
         loadVehicules();
-        if (!view.openReservationFormFor(vehicule)) {
-            view.showFormError("Ce véhicule n'est plus disponible. Actualisez la liste et choisissez-en un autre.");
+        if (!view.showReservationDialogFor(vehicule)) {
+            NotificationManager.showError("Véhicule indisponible",
+                    "Ce véhicule n'est plus disponible. Actualisez la liste et choisissez-en un autre.");
         }
     }
 
@@ -129,6 +147,20 @@ public class ClientReservationController {
         List<Parking> parkings = parkingDAO.getAll();
         view.loadParkings(parkings);
         System.out.println("🅿️ " + parkings.size() + " parkings chargés");
+    }
+
+    private void loadInitialParkings() {
+        view.getLieuPriseEnChargeComboBox().setPromptText("Chargement des parkings…");
+        view.getLieuRetourComboBox().setPromptText("Chargement des parkings…");
+        AsyncDataLoader.load(parkingDAO::getAll, parkings -> {
+            view.loadParkings(parkings);
+            view.getLieuPriseEnChargeComboBox().setPromptText("Sélectionner un parking...");
+            view.getLieuRetourComboBox().setPromptText("Sélectionner un parking...");
+            System.out.println("🅿️ " + parkings.size() + " parkings chargés");
+        }, exception -> {
+            view.getLieuPriseEnChargeComboBox().setPromptText("Erreur de chargement. Réessayez.");
+            view.getLieuRetourComboBox().setPromptText("Erreur de chargement. Réessayez.");
+        });
     }
 
     // ===== CRÉATION AVEC COMBOBOX PARKINGS =====
@@ -201,7 +233,7 @@ public class ClientReservationController {
                 EmailSender.sendReservationConfirmation(clientEmail, clientName, reservation.getIdReservation());
             }
 
-            view.toggleFormVisibility();
+            view.closeReservationDialog();
             loadReservations();
             loadVehicules();
         } else {

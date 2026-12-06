@@ -9,6 +9,7 @@ import model.Parking;
 import model.Reservation;
 import model.Vehicule;
 import utils.FormatUtil;
+import utils.FormModalDialog;
 import utils.UiIcons;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
@@ -21,6 +22,7 @@ import java.util.List;
 public class ClientReservationView {
 
     private VBox root;
+    private HBox statsBar;
 
     // ===== COMPOSANTS DE RECHERCHE =====
     private TextField searchField;
@@ -53,6 +55,7 @@ public class ClientReservationView {
     private Button cancelReservationButton;
     private Label formErrorLabel;
     private Label estimatedAmountLabel;
+    private Dialog<Void> reservationDialog;
 
     // ===== FORMATTEUR =====
     private DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -83,14 +86,13 @@ public class ClientReservationView {
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         FlowPane searchBar = createSearchBar();
-        VBox formSection = createReservationForm();
+        createReservationForm();
         createTable();
-        HBox statsBar = createStatsBar();
+        statsBar = createStatsBar();
 
         root.getChildren().addAll(
                 titleLabel,
                 searchBar,
-                formSection,
                 statsBar,
                 reservationTable
         );
@@ -138,7 +140,7 @@ public class ClientReservationView {
         Button nouvelleReservationBtn = new Button("Nouvelle réservation");
         UiIcons.apply(nouvelleReservationBtn, FontAwesomeSolid.CALENDAR_PLUS, "#ffffff", 14);
         nouvelleReservationBtn.setStyle("-fx-background-color: #2980b9; -fx-text-fill: white; -fx-pref-height: 32; -fx-padding: 0 15; -fx-background-radius: 4; -fx-cursor: hand; -fx-font-weight: bold;");
-        nouvelleReservationBtn.setOnAction(e -> toggleFormVisibility());
+        nouvelleReservationBtn.setOnAction(e -> showReservationDialog());
 
         searchBar.getChildren().addAll(
                 searchLabel, searchField, searchButton, refreshButton,
@@ -251,7 +253,7 @@ public class ClientReservationView {
         cancelReservationButton = new Button("Annuler");
         UiIcons.apply(cancelReservationButton, FontAwesomeSolid.TIMES, "#ffffff", 14);
         cancelReservationButton.setStyle("-fx-background-color: #95a5a6; -fx-text-fill: white; -fx-pref-height: 36; -fx-padding: 0 20; -fx-background-radius: 4; -fx-cursor: hand;");
-        cancelReservationButton.setOnAction(e -> toggleFormVisibility());
+        cancelReservationButton.setOnAction(e -> closeReservationDialog());
 
         buttonBox.getChildren().addAll(cancelReservationButton, submitReservationButton);
 
@@ -269,13 +271,9 @@ public class ClientReservationView {
         return reservationFormContainer;
     }
 
-    public void toggleFormVisibility() {
-        boolean visible = reservationFormContainer.isVisible();
-        reservationFormContainer.setVisible(!visible);
-        reservationFormContainer.setManaged(!visible);
-        if (!visible) {
-            clearForm();
-        }
+    public void showReservationDialog() {
+        clearForm();
+        openReservationDialog();
     }
 
     private void clearForm() {
@@ -290,11 +288,8 @@ public class ClientReservationView {
         updateEstimatedAmount();
     }
 
-    public boolean openReservationFormFor(Vehicule vehicule) {
+    public boolean showReservationDialogFor(Vehicule vehicule) {
         clearForm();
-        reservationFormContainer.setVisible(true);
-        reservationFormContainer.setManaged(true);
-
         if (vehicule == null) {
             return false;
         }
@@ -308,8 +303,39 @@ public class ClientReservationView {
         }
 
         vehiculeComboBox.setValue(availableVehicule);
-        dateDebutPicker.requestFocus();
+        openReservationDialog();
         return true;
+    }
+
+    private void openReservationDialog() {
+        if (reservationDialog != null && reservationDialog.isShowing()) {
+            return;
+        }
+
+        // Le formulaire était masqué lorsqu'il vivait dans la page. Il faut le
+        // réactiver avant de l'utiliser comme contenu de la fenêtre modale.
+        reservationFormContainer.setVisible(true);
+        reservationFormContainer.setManaged(true);
+        reservationDialog = FormModalDialog.create(root, reservationFormContainer, 820);
+        reservationDialog.setTitle("Nouvelle réservation");
+        reservationDialog.setOnShown(event -> dateDebutPicker.requestFocus());
+        reservationDialog.setOnHidden(event -> {
+            Dialog<Void> closedDialog = reservationDialog;
+            if (closedDialog != null) {
+                closedDialog.getDialogPane().setContent(null);
+            }
+            clearForm();
+            reservationDialog = null;
+        });
+        reservationDialog.showAndWait();
+    }
+
+    public void closeReservationDialog() {
+        if (reservationDialog != null) {
+            reservationDialog.close();
+        } else {
+            clearForm();
+        }
     }
 
     private void updateEstimatedAmount() {
@@ -330,6 +356,7 @@ public class ClientReservationView {
 
     private void createTable() {
         reservationTable = new TableView<>();
+        reservationTable.setPlaceholder(new Label("Aucune réservation à afficher."));
         reservationTable.setPrefHeight(300);
         reservationTable.getStyleClass().add("table-view");
 
@@ -449,6 +476,7 @@ public class ClientReservationView {
                 colId, colVehicule, colDateDebut, colDateFin,
                 colDateDemande, colStatut, colLieux, colActions
         );
+        TableViewSupport.configureResponsive(reservationTable);
     }
 
     private HBox createStatsBar() {
@@ -494,14 +522,11 @@ public class ClientReservationView {
     }
 
     public void refreshTable(List<Reservation> reservations) {
-        reservationTable.getItems().clear();
-        if (reservations != null) {
-            reservationTable.getItems().addAll(reservations);
-        }
+        reservationTable.getItems().setAll(reservations == null ? List.of() : reservations);
     }
 
     public void updateStats(int total, int enAttente, int acceptees, int refusees, int annulees) {
-        for (javafx.scene.Node node : ((HBox) root.getChildren().get(3)).getChildren()) {
+        for (javafx.scene.Node node : statsBar.getChildren()) {
             if (node instanceof Label) {
                 Label label = (Label) node;
                 String id = label.getId();

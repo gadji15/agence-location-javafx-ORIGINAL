@@ -3,6 +3,7 @@ package Controller;
 
 import dao.SanctionDAO;
 import model.Sanction;
+import utils.AsyncDataLoader;
 import utils.SessionManager;
 import view.ClientSanctionView;
 
@@ -56,10 +57,11 @@ public class ClientSanctionController {
     }
 
     private void loadSanctions() {
-        List<Sanction> sanctions = sanctionDAO.getByClient(clientId);
-        view.refreshTable(sanctions);
-        updateStats(sanctions);
-        System.out.println("⚖️ " + sanctions.size() + " sanctions chargées pour le client " + clientId);
+        AsyncDataLoader.loadTable(view.getSanctionTable(), () -> sanctionDAO.getByClient(clientId), sanctions -> {
+            view.refreshTable(sanctions);
+            updateStats(sanctions);
+            System.out.println("⚖️ " + sanctions.size() + " sanctions chargées pour le client " + clientId);
+        }, "Aucune sanction à afficher.");
     }
 
     private void searchSanctions() {
@@ -67,28 +69,28 @@ public class ClientSanctionController {
         if (keyword.isEmpty()) {
             loadSanctions();
         } else {
-            List<Sanction> sanctions = sanctionDAO.search(keyword);
-            // Filtrer par client
-            sanctions.removeIf(s -> s.getIdClient() != clientId);
-            view.refreshTable(sanctions);
-            updateStats(sanctions);
+            AsyncDataLoader.loadTable(view.getSanctionTable(), () -> {
+                List<Sanction> sanctions = sanctionDAO.search(keyword);
+                sanctions.removeIf(sanction -> sanction.getIdClient() != clientId);
+                return sanctions;
+            }, sanctions -> {
+                view.refreshTable(sanctions);
+                updateStats(sanctions);
+            }, "Aucune sanction trouvée.");
         }
     }
 
     private void filterByStatut() {
         String statut = view.getStatutFilterComboBox().getValue();
-        List<Sanction> sanctions;
-
-        if (statut == null || "Tous".equals(statut)) {
-            sanctions = sanctionDAO.getByClient(clientId);
-        } else {
-            sanctions = sanctionDAO.getByStatut(statut);
-            // Filtrer par client
-            sanctions.removeIf(s -> s.getIdClient() != clientId);
-        }
-
-        view.refreshTable(sanctions);
-        updateStats(sanctions);
+        AsyncDataLoader.loadTable(view.getSanctionTable(), () -> {
+            if (statut == null || "Tous".equals(statut)) return sanctionDAO.getByClient(clientId);
+            List<Sanction> sanctions = sanctionDAO.getByStatut(statut);
+            sanctions.removeIf(sanction -> sanction.getIdClient() != clientId);
+            return sanctions;
+        }, sanctions -> {
+            view.refreshTable(sanctions);
+            updateStats(sanctions);
+        }, "Aucune sanction à afficher.");
     }
 
     private void updateStats(List<Sanction> sanctions) {

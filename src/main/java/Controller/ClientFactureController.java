@@ -10,6 +10,7 @@ import model.Facture;
 import model.Reservation;
 import model.Client;
 import model.Vehicule;
+import utils.AsyncDataLoader;
 import utils.NotificationManager;
 import utils.PDFGenerator;
 import utils.SessionManager;
@@ -80,24 +81,24 @@ public class ClientFactureController {
     }
 
     private void loadFactures() {
-        // Récupérer toutes les réservations du client
-        List<Reservation> reservations = reservationDAO.getByClient(clientId);
-        List<Facture> factures = new ArrayList<>();
-
-        // Pour chaque réservation, récupérer le contrat puis la facture associée
-        for (Reservation r : reservations) {
-            Contrat contrat = contratDAO.getByReservation(r.getIdReservation());
-            if (contrat != null) {
-                Facture facture = factureDAO.getByContrat(contrat.getIdContrat());
-                if (facture != null) {
-                    factures.add(facture);
+        AsyncDataLoader.loadTable(view.getFactureTable(), () -> {
+            List<Reservation> reservations = reservationDAO.getByClient(clientId);
+            List<Facture> factures = new ArrayList<>();
+            for (Reservation reservation : reservations) {
+                Contrat contrat = contratDAO.getByReservation(reservation.getIdReservation());
+                if (contrat != null) {
+                    Facture facture = factureDAO.getByContrat(contrat.getIdContrat());
+                    if (facture != null) {
+                        factures.add(facture);
+                    }
                 }
             }
-        }
-
-        view.refreshTable(factures);
-        updateStats(factures);
-        System.out.println("💰 " + factures.size() + " factures chargées pour le client " + clientId);
+            return factures;
+        }, factures -> {
+            view.refreshTable(factures);
+            updateStats(factures);
+            System.out.println("💰 " + factures.size() + " factures chargées pour le client " + clientId);
+        }, "Aucune facture à afficher.");
     }
 
     private void searchFactures() {
@@ -105,51 +106,48 @@ public class ClientFactureController {
         if (keyword.isEmpty()) {
             loadFactures();
         } else {
-            // Rechercher dans les factures du client
-            List<Reservation> reservations = reservationDAO.search(keyword);
-            List<Facture> factures = new ArrayList<>();
-
-            for (Reservation r : reservations) {
-                if (r.getIdClient() == clientId) {
-                    Contrat contrat = contratDAO.getByReservation(r.getIdReservation());
-                    if (contrat != null) {
-                        Facture facture = factureDAO.getByContrat(contrat.getIdContrat());
-                        if (facture != null) {
-                            factures.add(facture);
+            AsyncDataLoader.loadTable(view.getFactureTable(), () -> {
+                List<Reservation> reservations = reservationDAO.search(keyword);
+                List<Facture> factures = new ArrayList<>();
+                for (Reservation reservation : reservations) {
+                    if (reservation.getIdClient() == clientId) {
+                        Contrat contrat = contratDAO.getByReservation(reservation.getIdReservation());
+                        if (contrat != null) {
+                            Facture facture = factureDAO.getByContrat(contrat.getIdContrat());
+                            if (facture != null) factures.add(facture);
                         }
                     }
                 }
-            }
-
-            view.refreshTable(factures);
-            updateStats(factures);
+                return factures;
+            }, factures -> {
+                view.refreshTable(factures);
+                updateStats(factures);
+            }, "Aucune facture trouvée.");
         }
     }
 
     private void filterByStatut() {
         String statut = view.getStatutFilterComboBox().getValue();
-        List<Facture> factures = new ArrayList<>();
-
         if (statut == null || "Tous".equals(statut)) {
             loadFactures();
             return;
         }
 
-        // Récupérer toutes les réservations du client
-        List<Reservation> reservations = reservationDAO.getByClient(clientId);
-
-        for (Reservation r : reservations) {
-            Contrat contrat = contratDAO.getByReservation(r.getIdReservation());
-            if (contrat != null) {
-                Facture facture = factureDAO.getByContrat(contrat.getIdContrat());
-                if (facture != null && matchesStatut(facture, statut)) {
-                    factures.add(facture);
+        AsyncDataLoader.loadTable(view.getFactureTable(), () -> {
+            List<Reservation> reservations = reservationDAO.getByClient(clientId);
+            List<Facture> factures = new ArrayList<>();
+            for (Reservation reservation : reservations) {
+                Contrat contrat = contratDAO.getByReservation(reservation.getIdReservation());
+                if (contrat != null) {
+                    Facture facture = factureDAO.getByContrat(contrat.getIdContrat());
+                    if (facture != null && matchesStatut(facture, statut)) factures.add(facture);
                 }
             }
-        }
-
-        view.refreshTable(factures);
-        updateStats(factures);
+            return factures;
+        }, factures -> {
+            view.refreshTable(factures);
+            updateStats(factures);
+        }, "Aucune facture à afficher.");
     }
 
     private boolean matchesStatut(Facture facture, String statut) {

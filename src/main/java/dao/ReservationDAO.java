@@ -10,6 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ReservationDAO {
+    private static final String SELECT_RESERVATIONS_AVEC_AFFICHAGE =
+            "SELECT r.*, CONCAT_WS(' ', c.prenom, c.nom) AS nomClientAffichage, " +
+            "CONCAT_WS(' ', v.marque, v.modele) AS vehiculeAffichage, " +
+            "v.immatriculation AS immatriculationAffichage " +
+            "FROM reservation r " +
+            "LEFT JOIN client c ON c.idClient = r.idClient " +
+            "LEFT JOIN vehicule v ON v.idVehicule = r.idVehicule ";
 
     // ===== CRUD =====
 
@@ -66,14 +73,14 @@ public class ReservationDAO {
 
     public List<Reservation> getAll() {
         List<Reservation> reservations = new ArrayList<>();
-        String sql = "SELECT * FROM reservation ORDER BY dateDemande DESC";
+        String sql = SELECT_RESERVATIONS_AVEC_AFFICHAGE + "ORDER BY r.dateDemande DESC";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
 
             while (rs.next()) {
-                reservations.add(mapResultSetToReservation(rs));
+                reservations.add(mapResultSetToReservationAvecAffichage(rs));
             }
 
         } catch (SQLException e) {
@@ -84,7 +91,7 @@ public class ReservationDAO {
 
     public List<Reservation> getByClient(int clientId) {
         List<Reservation> reservations = new ArrayList<>();
-        String sql = "SELECT * FROM reservation WHERE idClient = ? ORDER BY dateDemande DESC";
+        String sql = SELECT_RESERVATIONS_AVEC_AFFICHAGE + "WHERE r.idClient = ? ORDER BY r.dateDemande DESC";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -93,7 +100,7 @@ public class ReservationDAO {
             ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
-                reservations.add(mapResultSetToReservation(rs));
+                reservations.add(mapResultSetToReservationAvecAffichage(rs));
             }
 
         } catch (SQLException e) {
@@ -104,7 +111,7 @@ public class ReservationDAO {
 
     public List<Reservation> getByVehicule(int vehiculeId) {
         List<Reservation> reservations = new ArrayList<>();
-        String sql = "SELECT * FROM reservation WHERE idVehicule = ? ORDER BY dateDemande DESC";
+        String sql = SELECT_RESERVATIONS_AVEC_AFFICHAGE + "WHERE r.idVehicule = ? ORDER BY r.dateDemande DESC";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -113,7 +120,7 @@ public class ReservationDAO {
             ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
-                reservations.add(mapResultSetToReservation(rs));
+                reservations.add(mapResultSetToReservationAvecAffichage(rs));
             }
 
         } catch (SQLException e) {
@@ -124,7 +131,7 @@ public class ReservationDAO {
 
     public List<Reservation> getByStatut(String statut) {
         List<Reservation> reservations = new ArrayList<>();
-        String sql = "SELECT * FROM reservation WHERE statut = ? ORDER BY dateDemande DESC";
+        String sql = SELECT_RESERVATIONS_AVEC_AFFICHAGE + "WHERE r.statut = ? ORDER BY r.dateDemande DESC";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -133,7 +140,7 @@ public class ReservationDAO {
             ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
-                reservations.add(mapResultSetToReservation(rs));
+                reservations.add(mapResultSetToReservationAvecAffichage(rs));
             }
 
         } catch (SQLException e) {
@@ -144,9 +151,7 @@ public class ReservationDAO {
 
     public List<Reservation> search(String keyword) {
         List<Reservation> reservations = new ArrayList<>();
-        String sql = "SELECT r.* FROM reservation r " +
-                "INNER JOIN client c ON r.idClient = c.idClient " +
-                "INNER JOIN vehicule v ON r.idVehicule = v.idVehicule " +
+        String sql = SELECT_RESERVATIONS_AVEC_AFFICHAGE +
                 "WHERE c.nom LIKE ? OR c.prenom LIKE ? OR v.marque LIKE ? " +
                 "OR v.modele LIKE ? OR v.immatriculation LIKE ?";
 
@@ -163,7 +168,7 @@ public class ReservationDAO {
             ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
-                reservations.add(mapResultSetToReservation(rs));
+                reservations.add(mapResultSetToReservationAvecAffichage(rs));
             }
 
         } catch (SQLException e) {
@@ -400,6 +405,14 @@ public class ReservationDAO {
         reservation.setStatut(rs.getString("statut"));
         reservation.setLieuPriseEnCharge(rs.getString("lieuPriseEnCharge"));
         reservation.setLieuRetour(rs.getString("lieuRetour"));
+        return reservation;
+    }
+
+    private Reservation mapResultSetToReservationAvecAffichage(ResultSet rs) throws SQLException {
+        Reservation reservation = mapResultSetToReservation(rs);
+        reservation.setNomClientAffichage(rs.getString("nomClientAffichage"));
+        reservation.setVehiculeAffichage(rs.getString("vehiculeAffichage"));
+        reservation.setImmatriculationAffichage(rs.getString("immatriculationAffichage"));
         return reservation;
     }
 }

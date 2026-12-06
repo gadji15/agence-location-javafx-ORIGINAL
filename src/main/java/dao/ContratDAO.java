@@ -9,6 +9,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ContratDAO {
+    private static final String SELECT_CONTRATS_AVEC_AFFICHAGE =
+            "SELECT c.*, CONCAT_WS(' ', cl.prenom, cl.nom) AS nomClientAffichage, " +
+            "CONCAT_WS(' ', v.marque, v.modele) AS vehiculeAffichage " +
+            "FROM contratlocation c " +
+            "LEFT JOIN reservation r ON r.idReservation = c.idReservation " +
+            "LEFT JOIN client cl ON cl.idClient = r.idClient " +
+            "LEFT JOIN vehicule v ON v.idVehicule = r.idVehicule ";
 
     // ===== CRUD =====
 
@@ -97,14 +104,14 @@ public class ContratDAO {
 
     public List<Contrat> getAll() {
         List<Contrat> contrats = new ArrayList<>();
-        String sql = "SELECT * FROM contratlocation ORDER BY dateSignature DESC";
+        String sql = SELECT_CONTRATS_AVEC_AFFICHAGE + "ORDER BY c.dateSignature DESC";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
 
             while (rs.next()) {
-                contrats.add(mapResultSetToContrat(rs));
+                contrats.add(mapResultSetToContratAvecAffichage(rs));
             }
 
         } catch (SQLException e) {
@@ -115,7 +122,7 @@ public class ContratDAO {
 
     public List<Contrat> getByStatut(String statut) {
         List<Contrat> contrats = new ArrayList<>();
-        String sql = "SELECT * FROM contratlocation WHERE statut = ? ORDER BY dateSignature DESC";
+        String sql = SELECT_CONTRATS_AVEC_AFFICHAGE + "WHERE c.statut = ? ORDER BY c.dateSignature DESC";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -124,7 +131,7 @@ public class ContratDAO {
             ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
-                contrats.add(mapResultSetToContrat(rs));
+                contrats.add(mapResultSetToContratAvecAffichage(rs));
             }
 
         } catch (SQLException e) {
@@ -139,10 +146,7 @@ public class ContratDAO {
 
     public List<Contrat> search(String keyword) {
         List<Contrat> contrats = new ArrayList<>();
-        String sql = "SELECT c.* FROM contratlocation c " +
-                "INNER JOIN reservation r ON c.idReservation = r.idReservation " +
-                "INNER JOIN client cl ON r.idClient = cl.idClient " +
-                "INNER JOIN vehicule v ON r.idVehicule = v.idVehicule " +
+        String sql = SELECT_CONTRATS_AVEC_AFFICHAGE +
                 "WHERE cl.nom LIKE ? OR cl.prenom LIKE ? OR v.marque LIKE ? " +
                 "OR v.modele LIKE ? OR v.immatriculation LIKE ?";
 
@@ -159,9 +163,72 @@ public class ContratDAO {
             ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
-                contrats.add(mapResultSetToContrat(rs));
+                contrats.add(mapResultSetToContratAvecAffichage(rs));
             }
 
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return contrats;
+    }
+
+    public List<Contrat> getByClient(int clientId) {
+        List<Contrat> contrats = new ArrayList<>();
+        String sql = SELECT_CONTRATS_AVEC_AFFICHAGE +
+                "WHERE r.idClient = ? ORDER BY c.dateSignature DESC";
+
+        try (Connection conn = DatabaseConnection.getInstance().getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, clientId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    contrats.add(mapResultSetToContratAvecAffichage(rs));
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return contrats;
+    }
+
+    public List<Contrat> searchByClient(String keyword, int clientId) {
+        List<Contrat> contrats = new ArrayList<>();
+        String sql = SELECT_CONTRATS_AVEC_AFFICHAGE +
+                "WHERE r.idClient = ? AND (cl.nom LIKE ? OR cl.prenom LIKE ? OR v.marque LIKE ? " +
+                "OR v.modele LIKE ? OR v.immatriculation LIKE ?) ORDER BY c.dateSignature DESC";
+
+        try (Connection conn = DatabaseConnection.getInstance().getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            String searchTerm = "%" + keyword + "%";
+            stmt.setInt(1, clientId);
+            for (int index = 2; index <= 6; index++) {
+                stmt.setString(index, searchTerm);
+            }
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    contrats.add(mapResultSetToContratAvecAffichage(rs));
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return contrats;
+    }
+
+    public List<Contrat> getByClientAndStatut(int clientId, String statut) {
+        List<Contrat> contrats = new ArrayList<>();
+        String sql = SELECT_CONTRATS_AVEC_AFFICHAGE +
+                "WHERE r.idClient = ? AND c.statut = ? ORDER BY c.dateSignature DESC";
+
+        try (Connection conn = DatabaseConnection.getInstance().getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, clientId);
+            stmt.setString(2, statut);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    contrats.add(mapResultSetToContratAvecAffichage(rs));
+                }
+            }
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -382,6 +449,13 @@ public class ContratDAO {
         contrat.setFraisDegradation(rs.getDouble("fraisDegradation"));
         contrat.setRemise(rs.getDouble("remise"));
 
+        return contrat;
+    }
+
+    private Contrat mapResultSetToContratAvecAffichage(ResultSet rs) throws SQLException {
+        Contrat contrat = mapResultSetToContrat(rs);
+        contrat.setNomClientAffichage(rs.getString("nomClientAffichage"));
+        contrat.setVehiculeAffichage(rs.getString("vehiculeAffichage"));
         return contrat;
     }
 }

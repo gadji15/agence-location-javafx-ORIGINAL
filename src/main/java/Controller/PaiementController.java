@@ -3,6 +3,7 @@ package Controller;
 
 import dao.PaiementDAO;
 import model.Paiement;
+import utils.AsyncDataLoader;
 import view.PaiementManagementView;
 
 import java.util.List;
@@ -28,9 +29,10 @@ public class PaiementController {
     }
 
     private void loadPaiements() {
-        List<Paiement> paiements = paiementDAO.getAll();
-        view.refreshTable(paiements);
-        updateStats(paiements);
+        AsyncDataLoader.loadTable(view.getPaiementTable(), paiementDAO::getAll, paiements -> {
+            view.refreshTable(paiements);
+            updateStats(paiements);
+        }, "Aucun paiement à afficher.");
     }
 
     private void searchPaiements() {
@@ -38,27 +40,36 @@ public class PaiementController {
         if (keyword.isEmpty()) {
             loadPaiements();
         } else {
-            // Recherche par référence (à adapter)
-            List<Paiement> paiements = paiementDAO.getAll();
-            paiements.removeIf(p ->
-                    (p.getReferenceTransaction() == null || !p.getReferenceTransaction().toLowerCase().contains(keyword.toLowerCase())) &&
-                            (p.getNotes() == null || !p.getNotes().toLowerCase().contains(keyword.toLowerCase()))
-            );
-            view.refreshTable(paiements);
-            updateStats(paiements);
+            AsyncDataLoader.loadTable(view.getPaiementTable(), () -> {
+                List<Paiement> paiements = paiementDAO.getAll();
+                String normalizedKeyword = keyword.toLowerCase(java.util.Locale.ROOT);
+                paiements.removeIf(paiement ->
+                        (paiement.getReferenceTransaction() == null
+                                || !paiement.getReferenceTransaction().toLowerCase(java.util.Locale.ROOT)
+                                .contains(normalizedKeyword))
+                                && (paiement.getNotes() == null
+                                || !paiement.getNotes().toLowerCase(java.util.Locale.ROOT)
+                                .contains(normalizedKeyword)));
+                return paiements;
+            }, paiements -> {
+                view.refreshTable(paiements);
+                updateStats(paiements);
+            }, "Aucun paiement trouvé.");
         }
     }
 
     private void filterByMode() {
         String mode = view.getModeFilterComboBox().getValue();
-        List<Paiement> paiements = paiementDAO.getAll();
-
-        if (mode != null && !"Tous".equals(mode)) {
-            paiements.removeIf(p -> !mode.equals(p.getMode()));
-        }
-
-        view.refreshTable(paiements);
-        updateStats(paiements);
+        AsyncDataLoader.loadTable(view.getPaiementTable(), () -> {
+            List<Paiement> paiements = paiementDAO.getAll();
+            if (mode != null && !"Tous".equals(mode)) {
+                paiements.removeIf(paiement -> !mode.equals(paiement.getMode()));
+            }
+            return paiements;
+        }, paiements -> {
+            view.refreshTable(paiements);
+            updateStats(paiements);
+        }, "Aucun paiement à afficher.");
     }
 
     private void updateStats(List<Paiement> paiements) {

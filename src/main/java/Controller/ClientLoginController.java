@@ -45,6 +45,7 @@ public class ClientLoginController {
             public void handle(KeyEvent event) {
                 if (event.getCode() == KeyCode.ENTER) {
                     handleLogin();
+                    event.consume();
                 }
             }
         });
@@ -54,6 +55,7 @@ public class ClientLoginController {
             public void handle(KeyEvent event) {
                 if (event.getCode() == KeyCode.ENTER) {
                     handleLogin();
+                    event.consume();
                 }
             }
         });
@@ -91,8 +93,21 @@ public class ClientLoginController {
         System.out.println("========================================");
 
         // Validation
-        if (email.isEmpty() || password.isBlank()) {
-            view.showError("Veuillez remplir tous les champs");
+        if (email.isEmpty() && password.isBlank()) {
+            view.showError("Saisissez votre adresse e-mail et votre mot de passe.");
+            view.getEmailField().requestFocus();
+            return;
+        }
+
+        if (email.isEmpty()) {
+            view.showError("Veuillez saisir votre adresse e-mail.");
+            view.getEmailField().requestFocus();
+            return;
+        }
+
+        if (password.isBlank()) {
+            view.showError("Veuillez saisir votre mot de passe.");
+            view.getPasswordField().requestFocus();
             return;
         }
 
@@ -103,9 +118,10 @@ public class ClientLoginController {
 
         view.clearError();
 
-        boolean authenticated = sessionManager.authenticate(email, password);
+        SessionManager.AuthenticationResult authenticationResult =
+                sessionManager.authenticateDetailed(email, password);
 
-        if (authenticated) {
+        if (authenticationResult == SessionManager.AuthenticationResult.AUTHENTICATED) {
             if (sessionManager.isClient()) {
                 System.out.println("✅ Connexion CLIENT réussie !");
 
@@ -131,10 +147,18 @@ public class ClientLoginController {
             }
         } else {
             System.out.println("❌ ÉCHEC DE CONNEXION CLIENT");
-            // ===== MESSAGE D'ERREUR EN ROUGE =====
-            view.showError("Email ou mot de passe incorrect");
-            view.getPasswordField().clear();
+            String errorMessage = switch (authenticationResult) {
+                case CLIENT_DISABLED -> "Votre compte client est désactivé. Contactez l'agence.";
+                case CLIENT_PROFILE_MISSING -> "Votre compte n'est pas associé à un profil client. Contactez l'agence.";
+                case ACCOUNT_DISABLED -> "Votre compte est désactivé. Contactez l'administration.";
+                case ACCOUNT_LOCKED -> "Votre compte est temporairement bloqué après plusieurs tentatives. Réessayez dans 15 minutes.";
+                case DATABASE_ERROR -> "La connexion ne peut pas être vérifiée pour le moment. Réessayez plus tard.";
+                case INVALID_CREDENTIALS -> "Email ou mot de passe incorrect";
+                case AUTHENTICATED -> "";
+            };
+            view.showError(errorMessage);
             view.getPasswordField().requestFocus();
+            view.getPasswordField().selectAll();
         }
     }
 

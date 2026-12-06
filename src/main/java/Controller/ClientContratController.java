@@ -2,26 +2,22 @@ package Controller;
 
 
 import dao.ContratDAO;
-import dao.ReservationDAO;
 import model.Contrat;
-import model.Reservation;
+import utils.AsyncDataLoader;
 import utils.SessionManager;
 import view.ClientContratView;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public class ClientContratController {
 
     private ClientContratView view;
     private ContratDAO contratDAO;
-    private ReservationDAO reservationDAO;
     private int clientId;
 
     public ClientContratController(ClientContratView view) {
         this.view = view;
         this.contratDAO = new ContratDAO();
-        this.reservationDAO = new ReservationDAO();
         this.clientId = SessionManager.getInstance().getCurrentClientId();
 
         System.out.println("✅ ClientContratController créé pour client ID: " + clientId);
@@ -61,21 +57,11 @@ public class ClientContratController {
     }
 
     private void loadContrats() {
-        // Récupérer toutes les réservations du client
-        List<Reservation> reservations = reservationDAO.getByClient(clientId);
-        List<Contrat> contrats = new ArrayList<>();
-
-        // Pour chaque réservation, récupérer le contrat associé
-        for (Reservation r : reservations) {
-            Contrat contrat = contratDAO.getByReservation(r.getIdReservation());
-            if (contrat != null) {
-                contrats.add(contrat);
-            }
-        }
-
-        view.refreshTable(contrats);
-        updateStats(contrats);
-        System.out.println("📄 " + contrats.size() + " contrats chargés pour le client " + clientId);
+        AsyncDataLoader.loadTable(view.getContratTable(), () -> contratDAO.getByClient(clientId), contrats -> {
+            view.refreshTable(contrats);
+            updateStats(contrats);
+            System.out.println("📄 " + contrats.size() + " contrats chargés pour le client " + clientId);
+        }, "Aucun contrat à afficher.");
     }
 
     private void searchContrats() {
@@ -83,44 +69,29 @@ public class ClientContratController {
         if (keyword.isEmpty()) {
             loadContrats();
         } else {
-            // Rechercher dans les contrats du client
-            List<Reservation> reservations = reservationDAO.search(keyword);
-            List<Contrat> contrats = new ArrayList<>();
-
-            for (Reservation r : reservations) {
-                if (r.getIdClient() == clientId) {
-                    Contrat contrat = contratDAO.getByReservation(r.getIdReservation());
-                    if (contrat != null) {
-                        contrats.add(contrat);
-                    }
-                }
-            }
-
-            view.refreshTable(contrats);
-            updateStats(contrats);
+            AsyncDataLoader.loadTable(view.getContratTable(),
+                    () -> contratDAO.searchByClient(keyword, clientId), contrats -> {
+                        view.refreshTable(contrats);
+                        updateStats(contrats);
+                    }, "Aucun contrat trouvé.");
         }
     }
 
     private void filterByStatut() {
         String statut = view.getStatutFilterComboBox().getValue();
-        List<Contrat> contrats = new ArrayList<>();
-
-        List<Reservation> reservations = reservationDAO.getByClient(clientId);
-        for (Reservation reservation : reservations) {
-            Contrat contrat = contratDAO.getByReservation(reservation.getIdReservation());
-            String statutModele = switch (statut == null ? "Tous" : statut) {
-                case "En cours" -> Contrat.STATUT_EN_COURS;
-                case "Terminés" -> Contrat.STATUT_TERMINE;
-                case "Résiliés" -> Contrat.STATUT_RESILIE;
-                default -> null;
-            };
-            if (contrat != null && (statutModele == null || statutModele.equals(contrat.getStatut()))) {
-                contrats.add(contrat);
-            }
-        }
-
-        view.refreshTable(contrats);
-        updateStats(contrats);
+        String statutModele = switch (statut == null ? "Tous" : statut) {
+            case "En cours" -> Contrat.STATUT_EN_COURS;
+            case "Terminés" -> Contrat.STATUT_TERMINE;
+            case "Résiliés" -> Contrat.STATUT_RESILIE;
+            default -> null;
+        };
+        AsyncDataLoader.loadTable(view.getContratTable(),
+                () -> statutModele == null
+                        ? contratDAO.getByClient(clientId)
+                        : contratDAO.getByClientAndStatut(clientId, statutModele), contrats -> {
+                    view.refreshTable(contrats);
+                    updateStats(contrats);
+                }, "Aucun contrat à afficher.");
     }
 
     private void updateStats(List<Contrat> contrats) {

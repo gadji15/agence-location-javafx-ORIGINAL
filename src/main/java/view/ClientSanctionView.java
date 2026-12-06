@@ -6,6 +6,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import model.Sanction;
+import utils.FormatUtil;
 import utils.UiIcons;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
@@ -15,6 +16,7 @@ import java.util.List;
 public class ClientSanctionView {
 
     private VBox root;
+    private HBox statsBar;
 
     // ===== COMPOSANTS DE RECHERCHE =====
     private TextField searchField;
@@ -64,7 +66,7 @@ public class ClientSanctionView {
         createTable();
 
         // Statistiques
-        HBox statsBar = createStatsBar();
+        statsBar = createStatsBar();
 
         // Assemblage
         root.getChildren().addAll(
@@ -120,6 +122,7 @@ public class ClientSanctionView {
 
     private void createTable() {
         sanctionTable = new TableView<>();
+        sanctionTable.setPlaceholder(new Label("Aucune sanction à afficher."));
         sanctionTable.setPrefHeight(350);
         sanctionTable.getStyleClass().add("table-view");
 
@@ -143,7 +146,8 @@ public class ClientSanctionView {
 
         // Colonne Montant
         colMontant = new TableColumn<>("Montant");
-        colMontant.setCellValueFactory(data -> new SimpleStringProperty(String.format("%.2f €", data.getValue().getMontant())));
+        colMontant.setCellValueFactory(data -> new SimpleStringProperty(
+                FormatUtil.formatFCFA(data.getValue().getMontant())));
         colMontant.setPrefWidth(100);
 
         // Colonne Description
@@ -175,6 +179,7 @@ public class ClientSanctionView {
         colStatut.setPrefWidth(130);
 
         sanctionTable.getColumns().addAll(colId, colType, colMontant, colDescription, colDate, colStatut);
+        TableViewSupport.configureResponsive(sanctionTable);
     }
 
     private HBox createStatsBar() {
@@ -215,14 +220,11 @@ public class ClientSanctionView {
     }
 
     public void refreshTable(List<Sanction> sanctions) {
-        sanctionTable.getItems().clear();
-        if (sanctions != null) {
-            sanctionTable.getItems().addAll(sanctions);
-        }
+        sanctionTable.getItems().setAll(sanctions == null ? List.of() : sanctions);
     }
 
     public void updateStats(int total, int actives, int levees, int reduites) {
-        for (javafx.scene.Node node : ((HBox) root.getChildren().get(2)).getChildren()) {
+        for (javafx.scene.Node node : statsBar.getChildren()) {
             if (node instanceof Label) {
                 Label label = (Label) node;
                 String id = label.getId();

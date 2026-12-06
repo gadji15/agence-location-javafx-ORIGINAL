@@ -127,6 +127,7 @@ public class ParkingManagementView {
 
     private void createTable() {
         parkingTable = new TableView<>();
+        parkingTable.setPlaceholder(new Label("Aucun parking à afficher."));
         parkingTable.setPrefHeight(300);
         parkingTable.getStyleClass().add("table-view");
 
@@ -222,6 +223,7 @@ public class ParkingManagementView {
         });
 
         parkingTable.getColumns().addAll(colId, colNom, colAdresse, colCapacite, colPlacesDisponibles, colStatut, colActions);
+        TableViewSupport.configureResponsive(parkingTable);
     }
 
     public void setDeleteCallback(DeleteCallback callback) {
@@ -405,10 +407,7 @@ public class ParkingManagementView {
     }
 
     public void refreshTable(List<Parking> parkings) {
-        parkingTable.getItems().clear();
-        if (parkings != null) {
-            parkingTable.getItems().addAll(parkings);
-        }
+        parkingTable.getItems().setAll(parkings == null ? List.of() : parkings);
     }
 
     // ===== GETTERS =====

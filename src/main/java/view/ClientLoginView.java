@@ -137,7 +137,9 @@ public class ClientLoginView {
         loginButton.setStyle("-fx-pref-height: 35; -fx-background-color: #2ecc71; -fx-background-radius: 6; -fx-text-fill: white; -fx-font-size: 14; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 0 20 0 20;");
         loginButton.setMaxWidth(Double.MAX_VALUE);
         loginButton.setPrefHeight(35);
-        loginButton.setDefaultButton(true);
+        // Entrée est gérée explicitement par le contrôleur sur les champs,
+        // pour éviter une seconde soumission implicite du bouton par défaut.
+        loginButton.setDefaultButton(false);
 
         // Message d'erreur / succès
         errorLabel = new Label();

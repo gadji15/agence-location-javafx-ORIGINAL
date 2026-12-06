@@ -13,6 +13,7 @@ import model.Parking;
 import model.Reservation;
 import model.Vehicule;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import utils.AsyncDataLoader;
 import utils.FormModalDialog;
 import utils.UiIcons;
 
@@ -22,6 +23,7 @@ import java.util.List;
 public class ReservationManagementView {
 
     private VBox root;
+    private HBox statsBar;
 
     // ===== COMPOSANTS DE RECHERCHE =====
     private TextField searchField;
@@ -110,7 +112,7 @@ public class ReservationManagementView {
         FlowPane searchBar = createSearchBar();
         VBox formSection = createReservationForm();
         VBox newClientForm = createNewClientForm();
-        HBox statsBar = createStatsBar();
+        statsBar = createStatsBar();
         createTable();
 
         reservationModalContent = new VBox(12, formSection, newClientForm);
@@ -492,10 +494,6 @@ public class ReservationManagementView {
 
     // ===== CHARGER CLIENTS + VÉHICULES + PARKINGS =====
     private void loadClientsVehiculesParkings() {
-        // Clients
-        List<Client> clients = clientDAO.getAll();
-        clientComboBox.getItems().clear();
-        clientComboBox.getItems().addAll(clients);
         clientComboBox.setConverter(new javafx.util.StringConverter<Client>() {
             @Override
             public String toString(Client c) {
@@ -507,10 +505,6 @@ public class ReservationManagementView {
             }
         });
 
-        // Véhicules actifs
-        List<Vehicule> vehicules = vehiculeDAO.getVehiculesActifs();
-        vehiculeComboBox.getItems().clear();
-        vehiculeComboBox.getItems().addAll(vehicules);
         vehiculeComboBox.setConverter(new javafx.util.StringConverter<Vehicule>() {
             @Override
             public String toString(Vehicule v) {
@@ -522,16 +516,46 @@ public class ReservationManagementView {
             }
         });
 
-        // ===== PARKINGS =====
-        List<Parking> parkings = parkingDAO.getAll();
-        lieuPriseEnChargeComboBox.getItems().clear();
-        lieuPriseEnChargeComboBox.getItems().addAll(parkings);
-        lieuRetourComboBox.getItems().clear();
-        lieuRetourComboBox.getItems().addAll(parkings);
+        clientComboBox.setPromptText("Chargement des clients…");
+        vehiculeComboBox.setPromptText("Chargement des véhicules…");
+        lieuPriseEnChargeComboBox.setPromptText("Chargement des parkings…");
+        lieuRetourComboBox.setPromptText("Chargement des parkings…");
 
-        System.out.println("📋 " + clients.size() + " clients chargés");
-        System.out.println("🚗 " + vehicules.size() + " véhicules actifs chargés");
-        System.out.println("🅿️ " + parkings.size() + " parkings chargés");
+        AsyncDataLoader.load(() -> new ReservationFormOptions(
+                clientDAO.getAll(), vehiculeDAO.getVehiculesActifs(), parkingDAO.getAll()), options -> {
+            clientComboBox.getItems().setAll(options.clients);
+            vehiculeComboBox.getItems().setAll(options.vehicules);
+            lieuPriseEnChargeComboBox.getItems().setAll(options.parkings);
+            lieuRetourComboBox.getItems().setAll(options.parkings);
+            clientComboBox.setPromptText("Sélectionner un client...");
+            vehiculeComboBox.setPromptText("Sélectionner un véhicule...");
+            lieuPriseEnChargeComboBox.setPromptText("Sélectionner un parking...");
+            lieuRetourComboBox.setPromptText("Sélectionner un parking...");
+            System.out.println("📋 " + options.clients.size() + " clients chargés");
+            System.out.println("🚗 " + options.vehicules.size() + " véhicules actifs chargés");
+            System.out.println("🅿️ " + options.parkings.size() + " parkings chargés");
+        }, exception -> {
+            clientComboBox.setPromptText("Erreur de chargement. Réessayez.");
+            vehiculeComboBox.setPromptText("Erreur de chargement. Réessayez.");
+            lieuPriseEnChargeComboBox.setPromptText("Erreur de chargement. Réessayez.");
+            lieuRetourComboBox.setPromptText("Erreur de chargement. Réessayez.");
+        });
+    }
+
+    public void refreshReservationOptions() {
+        loadClientsVehiculesParkings();
+    }
+
+    private static final class ReservationFormOptions {
+        private final List<Client> clients;
+        private final List<Vehicule> vehicules;
+        private final List<Parking> parkings;
+
+        private ReservationFormOptions(List<Client> clients, List<Vehicule> vehicules, List<Parking> parkings) {
+            this.clients = clients;
+            this.vehicules = vehicules;
+            this.parkings = parkings;
+        }
     }
 
     public void showFormError(String message) {
@@ -549,6 +573,7 @@ public class ReservationManagementView {
     // ===== TABLEAU =====
     private void createTable() {
         reservationTable = new TableView<>();
+        reservationTable.setPlaceholder(new Label("Aucune réservation à afficher."));
         reservationTable.setPrefHeight(300);
         reservationTable.getStyleClass().add("table-view");
 
@@ -557,24 +582,18 @@ public class ReservationManagementView {
         colId.setPrefWidth(50);
 
         colClient = new TableColumn<>("Client");
-        colClient.setCellValueFactory(data -> {
-            Client client = clientDAO.getById(data.getValue().getIdClient());
-            return new SimpleStringProperty(client != null ? client.getPrenom() + " " + client.getNom() : "N/A");
-        });
+        colClient.setCellValueFactory(data -> new SimpleStringProperty(
+                displayValue(data.getValue().getNomClientAffichage(), "Client #" + data.getValue().getIdClient())));
         colClient.setPrefWidth(150);
 
         colVehicule = new TableColumn<>("Véhicule");
-        colVehicule.setCellValueFactory(data -> {
-            Vehicule vehicule = vehiculeDAO.getById(data.getValue().getIdVehicule());
-            return new SimpleStringProperty(vehicule != null ? vehicule.getMarque() + " " + vehicule.getModele() : "N/A");
-        });
+        colVehicule.setCellValueFactory(data -> new SimpleStringProperty(
+                displayValue(data.getValue().getVehiculeAffichage(), "Véhicule #" + data.getValue().getIdVehicule())));
         colVehicule.setPrefWidth(150);
 
         colImmatriculation = new TableColumn<>("Immatriculation");
-        colImmatriculation.setCellValueFactory(data -> {
-            Vehicule vehicule = vehiculeDAO.getById(data.getValue().getIdVehicule());
-            return new SimpleStringProperty(vehicule != null ? vehicule.getImmatriculation() : "N/A");
-        });
+        colImmatriculation.setCellValueFactory(data -> new SimpleStringProperty(
+                displayValue(data.getValue().getImmatriculationAffichage(), "N/A")));
         colImmatriculation.setPrefWidth(120);
 
         colDateDebut = new TableColumn<>("Date début");
@@ -679,6 +698,11 @@ public class ReservationManagementView {
                 colId, colClient, colVehicule, colImmatriculation,
                 colDateDebut, colDateFin, colStatut, colLieux, colActions
         );
+        TableViewSupport.configureResponsive(reservationTable);
+    }
+
+    private String displayValue(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
     }
 
     private HBox createStatsBar() {
@@ -726,14 +750,11 @@ public class ReservationManagementView {
     }
 
     public void refreshTable(List<Reservation> reservations) {
-        reservationTable.getItems().clear();
-        if (reservations != null) {
-            reservationTable.getItems().addAll(reservations);
-        }
+        reservationTable.getItems().setAll(reservations == null ? List.of() : reservations);
     }
 
     public void updateStats(int total, int enAttente, int acceptees, int refusees, int annulees) {
-        for (javafx.scene.Node node : ((HBox) root.getChildren().get(4)).getChildren()) {
+        for (javafx.scene.Node node : statsBar.getChildren()) {
             if (node instanceof Label) {
                 Label label = (Label) node;
                 String id = label.getId();

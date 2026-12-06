@@ -17,6 +17,7 @@ import java.util.List;
 public class SanctionManagementView {
 
     private VBox root;
+    private HBox statsBar;
 
     // Composants de recherche
     private TextField searchField;
@@ -94,7 +95,7 @@ public class SanctionManagementView {
         createForm();
 
         // Statistiques
-        HBox statsBar = createStatsBar();
+        statsBar = createStatsBar();
 
         // Assemblage
         root.getChildren().addAll(
@@ -194,6 +195,7 @@ public class SanctionManagementView {
 
     private void createTable() {
         sanctionTable = new TableView<>();
+        sanctionTable.setPlaceholder(new Label("Aucune sanction à afficher."));
         sanctionTable.setPrefHeight(250);
         sanctionTable.getStyleClass().add("table-view");
 
@@ -353,6 +355,7 @@ public class SanctionManagementView {
 
         sanctionTable.getColumns().addAll(colId, colClient, colContrat, colType, colMontant,
                 colDescription, colDate, colStatut, colActions);
+        TableViewSupport.configureResponsive(sanctionTable);
     }
 
     private void createForm() {
@@ -559,14 +562,11 @@ public class SanctionManagementView {
     }
 
     public void refreshTable(List<Sanction> sanctions) {
-        sanctionTable.getItems().clear();
-        if (sanctions != null) {
-            sanctionTable.getItems().addAll(sanctions);
-        }
+        sanctionTable.getItems().setAll(sanctions == null ? List.of() : sanctions);
     }
 
     public void updateStats(int total, int actives, int levees, int reduites) {
-        for (javafx.scene.Node node : ((HBox) root.getChildren().get(2)).getChildren()) {
+        for (javafx.scene.Node node : statsBar.getChildren()) {
             if (node instanceof Label) {
                 Label label = (Label) node;
                 String id = label.getId();

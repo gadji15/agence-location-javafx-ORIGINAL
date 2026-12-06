@@ -9,6 +9,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import model.*;
+import utils.AsyncDataLoader;
 import utils.FormatUtil;
 import utils.SessionManager;
 import utils.UiIcons;
@@ -17,6 +18,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.function.Supplier;
 
 public class ClientDashboardView {
 
@@ -88,6 +90,28 @@ public class ClientDashboardView {
 
     // Formatteur de date
     private DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private int homeLoadGeneration;
+
+    private static final class ClientHomeSnapshot {
+        private final int reservations;
+        private final int pendingReservations;
+        private final int validatedReservations;
+        private final int contracts;
+        private final int invoices;
+        private final int sanctions;
+        private final List<DossierSuivi> recentDossiers;
+
+        private ClientHomeSnapshot(int reservations, int pendingReservations, int validatedReservations,
+                                   int contracts, int invoices, int sanctions, List<DossierSuivi> recentDossiers) {
+            this.reservations = reservations;
+            this.pendingReservations = pendingReservations;
+            this.validatedReservations = validatedReservations;
+            this.contracts = contracts;
+            this.invoices = invoices;
+            this.sanctions = sanctions;
+            this.recentDossiers = recentDossiers;
+        }
+    }
 
     public ClientDashboardView(Stage stage) {
         this.stage = stage;
@@ -111,7 +135,7 @@ public class ClientDashboardView {
 
         mainScrollPane = new ScrollPane();
         mainScrollPane.setFitToWidth(true);
-        mainScrollPane.setFitToHeight(false);
+        mainScrollPane.setFitToHeight(true);
         mainScrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent; -fx-border-color: transparent;");
         mainScrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         mainScrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
@@ -138,23 +162,8 @@ public class ClientDashboardView {
         stage.setMaxWidth(1920);
         stage.setMaxHeight(1080);
 
-        // Précharger les vues
-        preloadViews();
-    }
-
-    private void preloadViews() {
-        System.out.println("📦 Préchargement des vues client...");
-
-        // Créer toutes les vues au démarrage
-        getHomeContent();
-        getReservationContent();
-        getVehiculeContent();
-        getContratContent();
-        getFactureContent();
-        getSanctionContent();
-        getProfilContent();
-
-        System.out.println("✅ Toutes les vues sont préchargées !");
+        navigateToPage(menuAccueil, "Tableau de bord", FontAwesomeSolid.TACHOMETER_ALT,
+                "Tableau de bord", this::getHomeContent);
     }
 
     private void createSidebar() {
@@ -260,7 +269,8 @@ public class ClientDashboardView {
         contentArea = new VBox();
         contentArea.getStyleClass().add("content-area");
         contentArea.setSpacing(15);
-        contentArea.getChildren().add(getHomeContent());
+        contentArea.setFillWidth(true);
+        contentArea.setMinHeight(0);
 
         mainScrollPane.setContent(contentArea);
         mainContent.getChildren().addAll(topBar, mainScrollPane);
@@ -339,6 +349,7 @@ public class ClientDashboardView {
         homeContent.getChildren().addAll(
                 welcomeLabel, infoLabel, statsGrid, dossierSuivi, shortcuts
         );
+        refreshHomeStats();
         return homeContent;
     }
 
@@ -358,7 +369,7 @@ public class ClientDashboardView {
         dossierSuiviTable.setMinWidth(0);
         dossierSuiviTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         dossierSuiviTable.getStyleClass().add("table-view");
-        dossierSuiviTable.setPlaceholder(new Label("Aucun dossier pour le moment."));
+        dossierSuiviTable.setPlaceholder(new Label("Chargement de vos dossiers…"));
 
         TableColumn<DossierSuivi, String> colDossier = new TableColumn<>("Dossier");
         colDossier.setCellValueFactory(data ->
@@ -367,7 +378,7 @@ public class ClientDashboardView {
 
         TableColumn<DossierSuivi, String> colVehicule = new TableColumn<>("Véhicule");
         colVehicule.setCellValueFactory(data ->
-                new javafx.beans.property.SimpleStringProperty(getVehiculeName(data.getValue().reservation.getIdVehicule())));
+                new javafx.beans.property.SimpleStringProperty(data.getValue().vehiculeName));
         colVehicule.setPrefWidth(100);
 
         TableColumn<DossierSuivi, String> colEtape = new TableColumn<>("Étape actuelle");
@@ -408,25 +419,13 @@ public class ClientDashboardView {
         dossierSuiviTable.getColumns().addAll(
                 colDossier, colVehicule, colEtape, colProchaineAction, colAction
         );
-        loadDossierSuivi();
+        TableViewSupport.configureResponsive(dossierSuiviTable);
         container.getChildren().addAll(title, stages, dossierSuiviTable);
         return container;
     }
 
-    private void loadDossierSuivi() {
-        if (dossierSuiviTable == null) return;
-
-        List<DossierSuivi> dossiers = new java.util.ArrayList<>();
-        List<Reservation> reservations = reservationDAO.getByClient(clientId);
-        for (Reservation reservation : reservations.subList(0, Math.min(5, reservations.size()))) {
-            Contrat contrat = contratDAO.getByReservation(reservation.getIdReservation());
-            Facture facture = contrat != null ? factureDAO.getByContrat(contrat.getIdContrat()) : null;
-            dossiers.add(createDossierSuivi(reservation, contrat, facture));
-        }
-        dossierSuiviTable.getItems().setAll(dossiers);
-    }
-
-    private DossierSuivi createDossierSuivi(Reservation reservation, Contrat contrat, Facture facture) {
+    private DossierSuivi createDossierSuivi(Reservation reservation, Contrat contrat, Facture facture,
+                                            String vehicleName) {
         String etape;
         String prochaineAction;
         DossierPage page;
@@ -476,7 +475,7 @@ public class ClientDashboardView {
             }
         }
 
-        return new DossierSuivi(reservation, etape, prochaineAction, page);
+        return new DossierSuivi(reservation, vehicleName, etape, prochaineAction, page);
     }
 
     private FlowPane createHomeShortcuts() {
@@ -511,12 +510,15 @@ public class ClientDashboardView {
 
     private static class DossierSuivi {
         private final Reservation reservation;
+        private final String vehiculeName;
         private final String etape;
         private final String prochaineAction;
         private final DossierPage page;
 
-        private DossierSuivi(Reservation reservation, String etape, String prochaineAction, DossierPage page) {
+        private DossierSuivi(Reservation reservation, String vehiculeName, String etape,
+                            String prochaineAction, DossierPage page) {
             this.reservation = reservation;
+            this.vehiculeName = vehiculeName;
             this.etape = etape;
             this.prochaineAction = prochaineAction;
             this.page = page;
@@ -537,24 +539,12 @@ public class ClientDashboardView {
             grid.getColumnConstraints().add(column);
         }
 
-        List<Reservation> reservations = reservationDAO.getByClient(clientId);
-        List<Contrat> contrats = getClientContrats();
-        List<Facture> factures = getClientFactures();
-        List<Sanction> sanctions = sanctionDAO.getByClient(clientId);
-
-        int totalRes = reservations.size();
-        int enAttente = 0, validees = 0;
-        for (Reservation r : reservations) {
-            if (Reservation.STATUT_EN_ATTENTE.equals(r.getStatut())) enAttente++;
-            if (Reservation.STATUT_VALIDE.equals(r.getStatut())) validees++;
-        }
-
-        totalReservationsLabel = createStatCard(grid, FontAwesomeSolid.CALENDAR_ALT, String.valueOf(totalRes), "Mes réservations", "blue");
-        enAttenteLabel = createStatCard(grid, FontAwesomeSolid.CLOCK, String.valueOf(enAttente), "En attente", "orange");
-        valideesLabel = createStatCard(grid, FontAwesomeSolid.CHECK_CIRCLE, String.valueOf(validees), "Validées", "green");
-        totalContratsLabel = createStatCard(grid, FontAwesomeSolid.FILE_CONTRACT, String.valueOf(contrats.size()), "Mes contrats", "purple");
-        totalFacturesLabel = createStatCard(grid, FontAwesomeSolid.FILE_INVOICE, String.valueOf(factures.size()), "Mes factures", "red");
-        totalSanctionsLabel = createStatCard(grid, FontAwesomeSolid.GAVEL, String.valueOf(sanctions.size()), "Sanctions", "gray");
+        totalReservationsLabel = createStatCard(grid, FontAwesomeSolid.CALENDAR_ALT, "…", "Mes réservations", "blue");
+        enAttenteLabel = createStatCard(grid, FontAwesomeSolid.CLOCK, "…", "En attente", "orange");
+        valideesLabel = createStatCard(grid, FontAwesomeSolid.CHECK_CIRCLE, "…", "Validées", "green");
+        totalContratsLabel = createStatCard(grid, FontAwesomeSolid.FILE_CONTRACT, "…", "Mes contrats", "purple");
+        totalFacturesLabel = createStatCard(grid, FontAwesomeSolid.FILE_INVOICE, "…", "Mes factures", "red");
+        totalSanctionsLabel = createStatCard(grid, FontAwesomeSolid.GAVEL, "…", "Sanctions", "gray");
 
         return grid;
     }
@@ -597,57 +587,62 @@ public class ClientDashboardView {
         };
     }
 
-    // ===== MÉTHODES UTILITAIRES =====
-
-    private String getVehiculeName(int vehiculeId) {
-        Vehicule vehicule = vehiculeDAO.getById(vehiculeId);
-        return vehicule != null ? vehicule.getMarque() + " " + vehicule.getModele() : "Véhicule #" + vehiculeId;
-    }
-
-    private List<Contrat> getClientContrats() {
-        List<Reservation> reservations = reservationDAO.getByClient(clientId);
-        List<Contrat> contrats = new java.util.ArrayList<>();
-        for (Reservation r : reservations) {
-            Contrat contrat = contratDAO.getByReservation(r.getIdReservation());
-            if (contrat != null) {
-                contrats.add(contrat);
-            }
-        }
-        return contrats;
-    }
-
-    private List<Facture> getClientFactures() {
-        List<Reservation> reservations = reservationDAO.getByClient(clientId);
-        List<Facture> factures = new java.util.ArrayList<>();
-        for (Reservation r : reservations) {
-            Contrat contrat = contratDAO.getByReservation(r.getIdReservation());
-            if (contrat != null) {
-                Facture facture = factureDAO.getByContrat(contrat.getIdContrat());
-                if (facture != null) {
-                    factures.add(facture);
-                }
-            }
-        }
-        return factures;
-    }
-
     public void refreshHomeStats() {
-        if (totalReservationsLabel != null) {
-            List<Reservation> reservations = reservationDAO.getByClient(clientId);
-            int enAttente = 0, validees = 0;
-            for (Reservation r : reservations) {
-                if (Reservation.STATUT_EN_ATTENTE.equals(r.getStatut())) enAttente++;
-                if (Reservation.STATUT_VALIDE.equals(r.getStatut())) validees++;
-            }
-            totalReservationsLabel.setText(String.valueOf(reservations.size()));
-            enAttenteLabel.setText(String.valueOf(enAttente));
-            valideesLabel.setText(String.valueOf(validees));
-            totalContratsLabel.setText(String.valueOf(getClientContrats().size()));
-            totalFacturesLabel.setText(String.valueOf(getClientFactures().size()));
-            totalSanctionsLabel.setText(String.valueOf(sanctionDAO.getByClient(clientId).size()));
+        if (totalReservationsLabel == null || dossierSuiviTable == null) return;
+        int generation = ++homeLoadGeneration;
+        dossierSuiviTable.setPlaceholder(new Label("Chargement de vos dossiers…"));
+        AsyncDataLoader.load(this::loadClientHomeSnapshot, snapshot -> {
+            if (generation != homeLoadGeneration) return;
+            totalReservationsLabel.setText(String.valueOf(snapshot.reservations));
+            enAttenteLabel.setText(String.valueOf(snapshot.pendingReservations));
+            valideesLabel.setText(String.valueOf(snapshot.validatedReservations));
+            totalContratsLabel.setText(String.valueOf(snapshot.contracts));
+            totalFacturesLabel.setText(String.valueOf(snapshot.invoices));
+            totalSanctionsLabel.setText(String.valueOf(snapshot.sanctions));
+            dossierSuiviTable.getItems().setAll(snapshot.recentDossiers);
+            dossierSuiviTable.setPlaceholder(new Label("Aucun dossier pour le moment."));
+        }, exception -> {
+            if (generation != homeLoadGeneration) return;
+            totalReservationsLabel.setText("—");
+            enAttenteLabel.setText("—");
+            valideesLabel.setText("—");
+            totalContratsLabel.setText("—");
+            totalFacturesLabel.setText("—");
+            totalSanctionsLabel.setText("—");
+            dossierSuiviTable.setPlaceholder(new Label("Impossible de charger vos dossiers. Réessayez."));
+        });
+    }
 
-            loadDossierSuivi();
+    private ClientHomeSnapshot loadClientHomeSnapshot() {
+        List<Reservation> reservations = reservationDAO.getByClient(clientId);
+        int pendingReservations = 0;
+        int validatedReservations = 0;
+        int contractCount = 0;
+        int invoiceCount = 0;
+        List<DossierSuivi> recentDossiers = new java.util.ArrayList<>();
+
+        for (int index = 0; index < reservations.size(); index++) {
+            Reservation reservation = reservations.get(index);
+            if (Reservation.STATUT_EN_ATTENTE.equals(reservation.getStatut())) pendingReservations++;
+            if (Reservation.STATUT_VALIDE.equals(reservation.getStatut())) validatedReservations++;
+
+            Contrat contrat = contratDAO.getByReservation(reservation.getIdReservation());
+            Facture facture = contrat == null ? null : factureDAO.getByContrat(contrat.getIdContrat());
+            if (contrat != null) contractCount++;
+            if (facture != null) invoiceCount++;
+
+            if (index < 5) {
+                Vehicule vehicule = vehiculeDAO.getById(reservation.getIdVehicule());
+                String vehicleName = vehicule == null
+                        ? "Véhicule #" + reservation.getIdVehicule()
+                        : vehicule.getMarque() + " " + vehicule.getModele();
+                recentDossiers.add(createDossierSuivi(reservation, contrat, facture, vehicleName));
+            }
         }
+
+        int sanctionCount = sanctionDAO.getByClient(clientId).size();
+        return new ClientHomeSnapshot(reservations.size(), pendingReservations, validatedReservations,
+                contractCount, invoiceCount, sanctionCount, recentDossiers);
     }
 
     // ===== CRÉATION DES CONTENUS DES PAGES (AVEC MISE EN CACHE) =====
@@ -676,8 +671,9 @@ public class ClientDashboardView {
     }
 
     private void ouvrirReservationPour(Vehicule vehicule) {
-        showReservations();
-        clientReservationController.preparerFormulairePour(vehicule);
+        if (showReservations()) {
+            clientReservationController.preparerFormulairePour(vehicule);
+        }
     }
 
     private VBox getContratContent() {
@@ -723,60 +719,86 @@ public class ClientDashboardView {
     // ===== MÉTHODES DE NAVIGATION (AVEC MISE EN CACHE) =====
 
     public void showHome() {
-        setActiveMenuItem(menuAccueil);
-        setPageTitle("Tableau de bord", FontAwesomeSolid.TACHOMETER_ALT);
-        contentArea.getChildren().clear();
-        contentArea.getChildren().add(getHomeContent());
-        mainScrollPane.setVvalue(0);
-        refreshHomeStats();
+        if (navigateToPage(menuAccueil, "Tableau de bord", FontAwesomeSolid.TACHOMETER_ALT,
+                "Tableau de bord", this::getHomeContent)) {
+            refreshHomeStats();
+        }
     }
 
-    public void showReservations() {
-        setActiveMenuItem(menuReservations);
-        setPageTitle("Mes Réservations", FontAwesomeSolid.CALENDAR_ALT);
-        contentArea.getChildren().clear();
-        contentArea.getChildren().add(getReservationContent());
-        mainScrollPane.setVvalue(0);
+    public boolean showReservations() {
+        return navigateToPage(menuReservations, "Mes Réservations", FontAwesomeSolid.CALENDAR_ALT,
+                "Mes réservations", this::getReservationContent);
     }
 
     public void showVehicules() {
-        setActiveMenuItem(menuVehicules);
-        setPageTitle("Véhicules disponibles", FontAwesomeSolid.CAR);
-        contentArea.getChildren().clear();
-        contentArea.getChildren().add(getVehiculeContent());
-        mainScrollPane.setVvalue(0);
+        navigateToPage(menuVehicules, "Véhicules disponibles", FontAwesomeSolid.CAR,
+                "Véhicules", this::getVehiculeContent);
     }
 
     public void showContrats() {
-        setActiveMenuItem(menuContrats);
-        setPageTitle("Mes Contrats", FontAwesomeSolid.FILE_CONTRACT);
-        contentArea.getChildren().clear();
-        contentArea.getChildren().add(getContratContent());
-        mainScrollPane.setVvalue(0);
+        navigateToPage(menuContrats, "Mes Contrats", FontAwesomeSolid.FILE_CONTRACT,
+                "Mes contrats", this::getContratContent);
     }
 
     public void showFactures() {
-        setActiveMenuItem(menuFactures);
-        setPageTitle("Mes Factures", FontAwesomeSolid.FILE_INVOICE);
-        contentArea.getChildren().clear();
-        contentArea.getChildren().add(getFactureContent());
-        mainScrollPane.setVvalue(0);
+        navigateToPage(menuFactures, "Mes Factures", FontAwesomeSolid.FILE_INVOICE,
+                "Mes factures", this::getFactureContent);
     }
 
     public void showSanctions() {
-        setActiveMenuItem(menuSanctions);
-        setPageTitle("Mes Sanctions", FontAwesomeSolid.GAVEL);
-        contentArea.getChildren().clear();
-        contentArea.getChildren().add(getSanctionContent());
-        mainScrollPane.setVvalue(0);
+        navigateToPage(menuSanctions, "Mes Sanctions", FontAwesomeSolid.GAVEL,
+                "Mes sanctions", this::getSanctionContent);
     }
 
     public void showProfil() {
-        setActiveMenuItem(menuProfil);
-        setPageTitle("Mon Profil", FontAwesomeSolid.USER);
-        contentArea.getChildren().clear();
-        contentArea.getChildren().add(getProfilContent());
+        navigateToPage(menuProfil, "Mon Profil", FontAwesomeSolid.USER,
+                "Mon profil", this::getProfilContent);
+    }
+
+    private boolean navigateToPage(HBox menuItem, String title, FontAwesomeSolid icon,
+                                   String pageName, Supplier<VBox> pageFactory) {
+        VBox pageContent;
+        boolean loaded = true;
+        try {
+            pageContent = pageFactory.get();
+            if (pageContent == null) {
+                throw new IllegalStateException("La vue " + pageName + " n'a pas été créée.");
+            }
+        } catch (RuntimeException | LinkageError exception) {
+            loaded = false;
+            System.err.println("Impossible de charger la page client : " + pageName);
+            exception.printStackTrace();
+            String errorMessage = exception instanceof LinkageError
+                    ? "Un composant Java requis est introuvable. Fermez l’application, reconstruisez le projet, puis redémarrez-la."
+                    : "Le chargement a échoué. Vérifiez la connexion à la base de données, puis réessayez.";
+            pageContent = createNavigationErrorPage(pageName, errorMessage,
+                    () -> navigateToPage(menuItem, title, icon, pageName, pageFactory));
+        }
+
+        setActiveMenuItem(menuItem);
+        setPageTitle(title, icon);
+        pageContent.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        VBox.setVgrow(pageContent, Priority.ALWAYS);
+        contentArea.getChildren().setAll(pageContent);
         mainScrollPane.setVvalue(0);
+        return loaded;
+    }
+
+    private VBox createNavigationErrorPage(String pageName, String messageText, Runnable retryAction) {
+        VBox errorPage = new VBox(10);
+        errorPage.setAlignment(Pos.CENTER);
+        errorPage.setPadding(new Insets(30));
+
+        Label title = new Label("Impossible d’ouvrir « " + pageName + " »");
+        title.setStyle("-fx-font-size: 16; -fx-font-weight: bold; -fx-text-fill: #b91c1c;");
+
+        Label message = new Label(messageText);
+        message.setWrapText(true);
+
+        Button retryButton = new Button("Réessayer");
+        retryButton.setOnAction(event -> retryAction.run());
+        errorPage.getChildren().addAll(title, message, retryButton);
+        return errorPage;
     }
 
     private void setActiveMenuItem(HBox activeItem) {

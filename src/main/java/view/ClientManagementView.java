@@ -129,6 +129,7 @@ public class ClientManagementView {
 
     private void createTable() {
         clientTable = new TableView<>();
+        clientTable.setPlaceholder(new Label("Aucun client à afficher."));
         clientTable.setPrefHeight(300);
         clientTable.getStyleClass().add("table-view");
 
@@ -235,6 +236,7 @@ public class ClientManagementView {
         });
 
         clientTable.getColumns().addAll(colId, colNom, colPrenom, colEmail, colTelephone, colDateInscription, colStatut, colActions);
+        TableViewSupport.configureResponsive(clientTable);
     }
 
     // Interface de callback pour la suppression
@@ -474,10 +476,7 @@ public class ClientManagementView {
     }
 
     public void refreshTable(List<Client> clients) {
-        clientTable.getItems().clear();
-        if (clients != null) {
-            clientTable.getItems().addAll(clients);
-        }
+        clientTable.getItems().setAll(clients == null ? List.of() : clients);
     }
 
     // ===== GETTERS =====

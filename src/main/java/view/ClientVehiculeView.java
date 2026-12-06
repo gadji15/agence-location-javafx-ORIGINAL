@@ -15,6 +15,7 @@ import java.util.List;
 public class ClientVehiculeView {
 
     private VBox root;
+    private HBox statsBar;
 
     // ===== COMPOSANTS DE RECHERCHE =====
     private TextField searchField;
@@ -66,7 +67,7 @@ public class ClientVehiculeView {
         createTable();
 
         // Statistiques
-        HBox statsBar = createStatsBar();
+        statsBar = createStatsBar();
 
         // Assemblage
         root.getChildren().addAll(
@@ -125,6 +126,7 @@ public class ClientVehiculeView {
 
     private void createTable() {
         vehiculeTable = new TableView<>();
+        vehiculeTable.setPlaceholder(new Label("Aucun véhicule disponible."));
         vehiculeTable.setPrefHeight(350);
         vehiculeTable.getStyleClass().add("table-view");
 
@@ -231,6 +233,7 @@ public class ClientVehiculeView {
 
         vehiculeTable.getColumns().addAll(colId, colMarque, colModele, colAnnee, colImmatriculation,
                 colCarburant, colKilometrage, colPrix, colStatut, colActions);
+        TableViewSupport.configureResponsive(vehiculeTable);
     }
 
     private HBox createStatsBar() {
@@ -271,14 +274,11 @@ public class ClientVehiculeView {
     }
 
     public void refreshTable(List<Vehicule> vehicules) {
-        vehiculeTable.getItems().clear();
-        if (vehicules != null) {
-            vehiculeTable.getItems().addAll(vehicules);
-        }
+        vehiculeTable.getItems().setAll(vehicules == null ? List.of() : vehicules);
     }
 
     public void updateStats(int total, int disponibles, int loues, int maintenance) {
-        for (javafx.scene.Node node : ((HBox) root.getChildren().get(2)).getChildren()) {
+        for (javafx.scene.Node node : statsBar.getChildren()) {
             if (node instanceof Label) {
                 Label label = (Label) node;
                 String id = label.getId();

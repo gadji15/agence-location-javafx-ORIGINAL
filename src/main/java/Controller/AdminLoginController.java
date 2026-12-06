@@ -45,6 +45,7 @@ public class AdminLoginController {
             public void handle(KeyEvent event) {
                 if (event.getCode() == KeyCode.ENTER) {
                     handleLogin();
+                    event.consume();
                 }
             }
         });
@@ -54,6 +55,7 @@ public class AdminLoginController {
             public void handle(KeyEvent event) {
                 if (event.getCode() == KeyCode.ENTER) {
                     handleLogin();
+                    event.consume();
                 }
             }
         });
@@ -80,8 +82,21 @@ public class AdminLoginController {
         System.out.println("========================================");
 
         // Validation des champs
-        if (email.isEmpty() || password.isBlank()) {
-            view.showError("Veuillez remplir tous les champs");
+        if (email.isEmpty() && password.isBlank()) {
+            view.showError("Saisissez votre adresse e-mail et votre mot de passe.");
+            view.getEmailField().requestFocus();
+            return;
+        }
+
+        if (email.isEmpty()) {
+            view.showError("Veuillez saisir votre adresse e-mail.");
+            view.getEmailField().requestFocus();
+            return;
+        }
+
+        if (password.isBlank()) {
+            view.showError("Veuillez saisir votre mot de passe.");
+            view.getPasswordField().requestFocus();
             return;
         }
 
@@ -93,9 +108,10 @@ public class AdminLoginController {
         view.clearError();
 
         // Authentification
-        boolean authenticated = sessionManager.authenticate(email, password);
+        SessionManager.AuthenticationResult authenticationResult =
+                sessionManager.authenticateDetailed(email, password);
 
-        if (authenticated) {
+        if (authenticationResult == SessionManager.AuthenticationResult.AUTHENTICATED) {
             if (sessionManager.isAdmin()) {
                 System.out.println("✅ Connexion ADMIN réussie !");
 
@@ -121,10 +137,17 @@ public class AdminLoginController {
             }
         } else {
             System.out.println("❌ ÉCHEC DE CONNEXION ADMIN");
-            // ===== MESSAGE D'ERREUR EN ROUGE =====
-            view.showError("Email ou mot de passe incorrect");
-            view.getPasswordField().clear();
+            String errorMessage = switch (authenticationResult) {
+                case ACCOUNT_DISABLED -> "Votre compte administrateur est désactivé. Contactez l'administration.";
+                case ACCOUNT_LOCKED -> "Votre compte est temporairement bloqué après plusieurs tentatives. Réessayez dans 15 minutes.";
+                case CLIENT_DISABLED, CLIENT_PROFILE_MISSING -> "Ce compte n'a pas accès à l'espace administrateur.";
+                case DATABASE_ERROR -> "La connexion ne peut pas être vérifiée pour le moment. Réessayez plus tard.";
+                case INVALID_CREDENTIALS -> "Email ou mot de passe incorrect";
+                case AUTHENTICATED -> "";
+            };
+            view.showError(errorMessage);
             view.getPasswordField().requestFocus();
+            view.getPasswordField().selectAll();
         }
     }
 

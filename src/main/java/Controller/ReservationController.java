@@ -4,6 +4,7 @@ import dao.*;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import model.*;
+import utils.AsyncDataLoader;
 import utils.FormatUtil;
 import utils.NotificationManager;
 import view.ReservationManagementView;
@@ -19,7 +20,6 @@ public class ReservationController {
     private ReservationDAO reservationDAO;
     private VehiculeDAO vehiculeDAO;
     private ClientDao clientDAO;
-    private ParkingDAO parkingDAO;
     private ContratDAO contratDAO;
 
     public ReservationController(ReservationManagementView view) {
@@ -27,7 +27,6 @@ public class ReservationController {
         this.reservationDAO = new ReservationDAO();
         this.vehiculeDAO = new VehiculeDAO();
         this.clientDAO = new ClientDao();
-        this.parkingDAO = new ParkingDAO();
         this.contratDAO = new ContratDAO();
 
         view.setCallback(new ReservationManagementView.ReservationCallback() {
@@ -78,9 +77,10 @@ public class ReservationController {
     }
 
     private void loadReservations() {
-        List<Reservation> reservations = reservationDAO.getAll();
-        view.refreshTable(reservations);
-        updateStats(reservations);
+        AsyncDataLoader.loadTable(view.getReservationTable(), reservationDAO::getAll, reservations -> {
+            view.refreshTable(reservations);
+            updateStats(reservations);
+        }, "Aucune réservation à afficher.");
     }
 
     private void searchReservations() {
@@ -88,24 +88,22 @@ public class ReservationController {
         if (keyword.isEmpty()) {
             loadReservations();
         } else {
-            List<Reservation> reservations = reservationDAO.search(keyword);
-            view.refreshTable(reservations);
-            updateStats(reservations);
+            AsyncDataLoader.loadTable(view.getReservationTable(), () -> reservationDAO.search(keyword), reservations -> {
+                view.refreshTable(reservations);
+                updateStats(reservations);
+            }, "Aucune réservation trouvée.");
         }
     }
 
     private void filterByStatut() {
         String statut = view.getStatutFilterComboBox().getValue();
-        List<Reservation> reservations;
-
-        if (statut == null || "Tous".equals(statut)) {
-            reservations = reservationDAO.getAll();
-        } else {
-            reservations = reservationDAO.getByStatut(statut);
-        }
-
-        view.refreshTable(reservations);
-        updateStats(reservations);
+        AsyncDataLoader.loadTable(view.getReservationTable(),
+                () -> statut == null || "Tous".equals(statut)
+                        ? reservationDAO.getAll()
+                        : reservationDAO.getByStatut(statut), reservations -> {
+                    view.refreshTable(reservations);
+                    updateStats(reservations);
+                }, "Aucune réservation à afficher.");
     }
 
     // ===== CRÉATION D'UN NOUVEAU CLIENT (WALK-IN) =====
@@ -280,19 +278,7 @@ public class ReservationController {
     }
 
     private void loadClientsVehiculesParkings() {
-        List<Client> clients = clientDAO.getAll();
-        view.getClientComboBox().getItems().clear();
-        view.getClientComboBox().getItems().addAll(clients);
-
-        List<Vehicule> vehicules = vehiculeDAO.getVehiculesActifs();
-        view.getVehiculeComboBox().getItems().clear();
-        view.getVehiculeComboBox().getItems().addAll(vehicules);
-
-        List<Parking> parkings = parkingDAO.getAll();
-        view.getLieuPriseEnChargeComboBox().getItems().clear();
-        view.getLieuPriseEnChargeComboBox().getItems().addAll(parkings);
-        view.getLieuRetourComboBox().getItems().clear();
-        view.getLieuRetourComboBox().getItems().addAll(parkings);
+        view.refreshReservationOptions();
     }
 
     // ===== ACCEPTER UNE RÉSERVATION + CRÉATION AUTOMATIQUE DU CONTRAT =====

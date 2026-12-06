@@ -5,6 +5,7 @@ import dao.UtilisateurDAO;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import model.Client;
+import utils.AsyncDataLoader;
 import utils.InputValidator;
 import utils.SessionManager;
 import view.ClientProfilView;
@@ -27,7 +28,7 @@ public class ClientProfilController {
         System.out.println("✅ ClientProfilController créé pour client ID: " + clientId);
 
         initEventHandlers();
-        loadProfil();
+        loadInitialProfil();
     }
 
     private void initEventHandlers() {
@@ -74,9 +75,32 @@ public class ClientProfilController {
         }
     }
 
+    private void loadInitialProfil() {
+        if (clientId <= 0) {
+            view.showError("Erreur : aucun client n'est connecté.");
+            return;
+        }
+
+        view.setProfileLoading(true);
+        AsyncDataLoader.load(() -> clientDAO.getById(clientId), client -> {
+            view.setProfileLoading(false);
+            if (client != null) {
+                view.displayClient(client);
+                view.setEditingMode(false);
+                view.clearError();
+            } else {
+                view.showError("Erreur lors du chargement du profil.");
+            }
+        }, exception -> {
+            view.setProfileLoading(false);
+            view.showError("Erreur lors du chargement du profil. Vérifiez la connexion puis réessayez.");
+        });
+    }
+
     private void startEditing() {
         view.setEditingMode(true);
         view.clearError();
+        view.openProfileDialog();
     }
 
     private void saveProfil(Client client) {
@@ -109,12 +133,13 @@ public class ClientProfilController {
         existingClient.setAdresse(client.getAdresse());
 
         if (clientDAO.update(existingClient)) {
-            view.showSuccess("Profil mis à jour avec succès !");
-            view.setEditingMode(false);
-            loadProfil();
             SessionManager.getInstance().setCurrentUserEmail(email);
             SessionManager.getInstance().setCurrentUserFullName(
                     existingClient.getPrenom() + " " + existingClient.getNom());
+            view.displayClient(existingClient);
+            view.setEditingMode(false);
+            view.closeProfileDialog();
+            view.showSuccess("Profil mis à jour avec succès !");
         } else {
             view.showError("Erreur lors de la mise à jour du profil.");
         }
@@ -124,6 +149,7 @@ public class ClientProfilController {
         loadProfil();
         view.setEditingMode(false);
         view.clearError();
+        view.closeProfileDialog();
     }
 
     private void changePassword(String currentPassword, String newPassword) {
@@ -146,7 +172,7 @@ public class ClientProfilController {
             alert.showAndWait();
 
             view.clearPasswordFields();
-            view.clearError();
+            view.closePasswordDialog();
             view.showSuccess("Mot de passe modifié avec succès !");
         } else {
             view.showPasswordError("Erreur lors du changement de mot de passe.");

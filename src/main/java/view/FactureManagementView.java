@@ -17,6 +17,7 @@ import java.util.List;
 public class FactureManagementView {
 
     private VBox root;
+    private HBox statsBar;
 
     // ===== COMPOSANTS DE RECHERCHE =====
     private TextField searchField;
@@ -67,7 +68,7 @@ public class FactureManagementView {
         FlowPane searchBar = createSearchBar();
 
         // Statistiques
-        HBox statsBar = createStatsBar();
+        statsBar = createStatsBar();
 
         // Tableau des factures
         createTable();
@@ -188,6 +189,7 @@ public class FactureManagementView {
 
     private void createTable() {
         factureTable = new TableView<>();
+        factureTable.setPlaceholder(new Label("Aucune facture à afficher."));
         factureTable.setPrefHeight(350);
         factureTable.getStyleClass().add("table-view");
 
@@ -352,6 +354,7 @@ public class FactureManagementView {
                 colMontant, colMontantPaye, colReste,
                 colStatut, colDatePaiement, colActions
         );
+        TableViewSupport.configureResponsive(factureTable);
     }
 
     public void setCallback(FactureCallback callback) {
@@ -359,16 +362,13 @@ public class FactureManagementView {
     }
 
     public void refreshTable(List<Facture> factures) {
-        factureTable.getItems().clear();
-        if (factures != null) {
-            factureTable.getItems().addAll(factures);
-        }
+        factureTable.getItems().setAll(factures == null ? List.of() : factures);
     }
 
     // ===== MISE À JOUR DES STATISTIQUES =====
     public void updateStats(int total, int payees, int partielles, int impayees,
                             double montantTotal, double montantPaye, double resteAPayer) {
-        for (javafx.scene.Node node : ((HBox) root.getChildren().get(2)).getChildren()) {
+        for (javafx.scene.Node node : statsBar.getChildren()) {
             if (node instanceof Label) {
                 Label label = (Label) node;
                 String id = label.getId();

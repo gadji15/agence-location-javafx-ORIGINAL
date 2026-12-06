@@ -20,6 +20,16 @@ public class SessionManager {
     private static final int INACTIVITY_MINUTES = 60;
     private static final String DEFAULT_ADMIN_PASSWORD = "admin123";
 
+    public enum AuthenticationResult {
+        AUTHENTICATED,
+        INVALID_CREDENTIALS,
+        ACCOUNT_DISABLED,
+        CLIENT_DISABLED,
+        CLIENT_PROFILE_MISSING,
+        ACCOUNT_LOCKED,
+        DATABASE_ERROR
+    }
+
     private static SessionManager instance;
     private final Map<String, Object> sessionData = new HashMap<>();
     private final Map<Integer, LoginAttemptPolicy.State> loginAttemptStates = new HashMap<>();
@@ -44,9 +54,13 @@ public class SessionManager {
     }
 
     public synchronized boolean authenticate(String email, String password) {
+        return authenticateDetailed(email, password) == AuthenticationResult.AUTHENTICATED;
+    }
+
+    public synchronized AuthenticationResult authenticateDetailed(String email, String password) {
         clearSession();
         if (email == null || password == null) {
-            return false;
+            return AuthenticationResult.INVALID_CREDENTIALS;
         }
 
         String sql = "SELECT u.idUtilisateur, u.email, u.role, u.idClient, u.motDePasseHash, u.actif, "
@@ -72,7 +86,7 @@ public class SessionManager {
                     try (ResultSet rs = stmt.executeQuery()) {
                         if (!rs.next()) {
                             conn.rollback();
-                            return false;
+                            return AuthenticationResult.INVALID_CREDENTIALS;
                         }
                         userId = rs.getInt("idUtilisateur");
                         authenticatedEmail = rs.getString("email");
@@ -90,20 +104,36 @@ public class SessionManager {
 
                 LoginAttemptPolicy.State loginState = loginAttemptStates.getOrDefault(
                         userId, new LoginAttemptPolicy.State(0, null));
-                if (!accountActive || LoginAttemptPolicy.isLocked(loginState, now)) {
-                    conn.rollback();
-                    return false;
-                }
-                if ("CLIENT".equals(role) && (linkedClientId == null || !clientActive)) {
-                    conn.rollback();
-                    return false;
+                boolean accountLocked = LoginAttemptPolicy.isLocked(loginState, now);
+                if (!PasswordUtil.matches(password, storedPassword)) {
+                    if (accountLocked) {
+                        conn.rollback();
+                    } else {
+                        LoginAttemptPolicy.State nextState = LoginAttemptPolicy.recordFailure(loginState, now);
+                        conn.commit();
+                        loginAttemptStates.put(userId, nextState);
+                    }
+                    return AuthenticationResult.INVALID_CREDENTIALS;
                 }
 
-                if (!PasswordUtil.matches(password, storedPassword)) {
-                    LoginAttemptPolicy.State nextState = LoginAttemptPolicy.recordFailure(loginState, now);
-                    conn.commit();
-                    loginAttemptStates.put(userId, nextState);
-                    return false;
+                // Ne révéler l'état du compte qu'après validation du mot de passe.
+                if (!accountActive) {
+                    conn.rollback();
+                    return AuthenticationResult.ACCOUNT_DISABLED;
+                }
+                if ("CLIENT".equals(role)) {
+                    if (linkedClientId == null) {
+                        conn.rollback();
+                        return AuthenticationResult.CLIENT_PROFILE_MISSING;
+                    }
+                    if (!clientActive) {
+                        conn.rollback();
+                        return AuthenticationResult.CLIENT_DISABLED;
+                    }
+                }
+                if (accountLocked) {
+                    conn.rollback();
+                    return AuthenticationResult.ACCOUNT_LOCKED;
                 }
 
                 String passwordToStore = PasswordUtil.needsRehash(storedPassword)
@@ -127,7 +157,7 @@ public class SessionManager {
                 loginTime = now;
                 lastActivity = now;
                 isLoggedIn = true;
-                return true;
+                return AuthenticationResult.AUTHENTICATED;
             } catch (SQLException | RuntimeException e) {
                 try {
                     conn.rollback();
@@ -141,7 +171,7 @@ public class SessionManager {
         } catch (SQLException e) {
             System.err.println("Échec de l'authentification en base de données.");
             e.printStackTrace();
-            return false;
+            return AuthenticationResult.DATABASE_ERROR;
         }
     }
 
@@ -269,38 +299,11 @@ public class SessionManager {
                     }
                 }
 
-                Integer clientId = null;
-                try (PreparedStatement findClient = conn.prepareStatement(
-                        "SELECT idClient FROM client WHERE email = ? FOR UPDATE")) {
-                    findClient.setString(1, email);
-                    try (ResultSet rs = findClient.executeQuery()) {
-                        if (rs.next()) {
-                            clientId = rs.getInt("idClient");
-                        }
-                    }
-                }
-                if (clientId == null) {
-                    try (PreparedStatement insertClient = conn.prepareStatement(
-                            "INSERT INTO client (nom, prenom, email, telephone, adresse, actif) "
-                                    + "VALUES ('Admin', 'System', ?, '0102030405', 'Agence principale', TRUE)",
-                            java.sql.Statement.RETURN_GENERATED_KEYS)) {
-                        insertClient.setString(1, email);
-                        insertClient.executeUpdate();
-                        try (ResultSet keys = insertClient.getGeneratedKeys()) {
-                            if (!keys.next()) {
-                                throw new SQLException("La création du profil administrateur a échoué.");
-                            }
-                            clientId = keys.getInt(1);
-                        }
-                    }
-                }
-
                 try (PreparedStatement insertUser = conn.prepareStatement(
                         "INSERT INTO utilisateur (email, motDePasseHash, role, idClient, actif) "
-                                + "VALUES (?, ?, 'ADMIN', ?, TRUE)")) {
+                                + "VALUES (?, ?, 'ADMIN', NULL, TRUE)")) {
                     insertUser.setString(1, email);
                     insertUser.setString(2, PasswordUtil.hash(DEFAULT_ADMIN_PASSWORD));
-                    insertUser.setInt(3, clientId);
                     insertUser.executeUpdate();
                 }
                 conn.commit();
