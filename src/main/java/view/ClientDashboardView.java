@@ -135,7 +135,9 @@ public class ClientDashboardView {
 
         mainScrollPane = new ScrollPane();
         mainScrollPane.setFitToWidth(true);
-        mainScrollPane.setFitToHeight(true);
+        // Ne pas forcer la hauteur du contenu : les pages longues doivent
+        // conserver leur hauteur préférée pour que le défilement vertical fonctionne.
+        mainScrollPane.setFitToHeight(false);
         mainScrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent; -fx-border-color: transparent;");
         mainScrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         mainScrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
@@ -270,9 +272,13 @@ public class ClientDashboardView {
         contentArea.getStyleClass().add("content-area");
         contentArea.setSpacing(15);
         contentArea.setFillWidth(true);
-        contentArea.setMinHeight(0);
 
         mainScrollPane.setContent(contentArea);
+        // Les pages courtes remplissent le viewport; les pages longues gardent
+        // leur hauteur préférée et restent accessibles par le défilement.
+        contentArea.minHeightProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(
+                () -> mainScrollPane.getViewportBounds().getHeight(),
+                mainScrollPane.viewportBoundsProperty()));
         mainContent.getChildren().addAll(topBar, mainScrollPane);
         VBox.setVgrow(mainScrollPane, Priority.ALWAYS);
 
