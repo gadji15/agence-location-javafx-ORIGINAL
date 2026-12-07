@@ -79,17 +79,15 @@ La modélisation (MEA, MLD) et le cahier des charges sont dans [`docs/`](docs/).
 **XAMPP ou WampServer sous Windows**
 1. Démarrer **MySQL/MariaDB** depuis le panneau de contrôle XAMPP ou WampServer.
 2. Ouvrir phpMyAdmin → onglet **Importer** → choisir [`sql/agence_location.sql`](sql/agence_location.sql).
-   Le script crée la base `agence_location` avec des données de démonstration.
-
-   Pour une base existante, sauvegarder la base puis exécuter une seule fois
-   [`sql/migrations/20261204_align_workflow_statuses.sql`](sql/migrations/20261204_align_workflow_statuses.sql)
-   puis [`sql/migrations/20261204_add_payment_status.sql`](sql/migrations/20261204_add_payment_status.sql)
-   puis [`sql/migrations/20261204_restrict_history_deletes.sql`](sql/migrations/20261204_restrict_history_deletes.sql)
-   avant de lancer la version mise à jour.
-
-Si vous aviez déjà exécuté l'ancienne migration `20261204_add_login_protection.sql`,
-sauvegardez la base puis exécutez une seule fois
-[`sql/migrations/20261205_remove_login_protection_columns.sql`](sql/migrations/20261205_remove_login_protection_columns.sql).
+   Ce même fichier crée la base si elle n'existe pas, ou met à niveau son schéma
+   si elle existe déjà. Les réservations, contrats, factures, paiements et autres
+   lignes présentes sont conservés; les exemples sont ajoutés seulement lorsqu'ils
+   sont absents. Les statuts et soldes historiques sont harmonisés pour correspondre
+   au fonctionnement actuel de l'application.
+   **Pour toute installation ou mise à niveau, utilisez uniquement ce fichier SQL** ;
+   ne lancez aucune migration séparée. Avant une mise à niveau, exportez une sauvegarde
+   de la base depuis phpMyAdmin. Les anciennes colonnes de connexion, si elles existent,
+   peuvent rester dans la base : elles ne bloquent pas l'application.
 
 ### 2. Lancer l'application
 
@@ -112,7 +110,11 @@ bash scripts/package-windows.sh
 | Administrateur | `admin@agence.com` | `admin123` |
 | Client | `client@demo.sn` | `client123` |
 
-Si aucun administrateur n'existe, l'application crée automatiquement le compte `admin@agence.com` au démarrage.
+Si aucun administrateur n'existe, l'application crée automatiquement `admin@agence.com`
+au démarrage et utilise alors `admin123` comme mot de passe initial. Ce mot de passe
+n'est pas réappliqué si un compte administrateur existe déjà; un changement de mot de
+passe en base reste donc conservé. Le compte administrateur n'est pas un client et ne
+doit pas apparaître dans la liste des clients.
 
 ## Configuration
 
