@@ -1,0 +1,30 @@
+usecase-beta
+direction LR
+
+actor Visitor("Visiteur")
+actor Client("Client")
+
+systemBoundary "Agence de location - Espace Client"
+  CreateAccount("Créer un compte client")
+  Login("Se connecter")
+  Logout("Se déconnecter")
+  BrowseVehicles("Consulter les véhicules")
+  CreateReservation("Créer une réservation")
+  ManageReservations("Consulter ou annuler ses réservations")
+  ViewContracts("Consulter ses contrats")
+  ViewInvoices("Consulter ses factures")
+  ViewSanctions("Consulter ses sanctions")
+  ManageProfile("Gérer son profil")
+end
+
+Visitor --> CreateAccount
+Visitor --> Login
+Client --> Login
+Client --> Logout
+Client --> BrowseVehicles
+Client --> CreateReservation
+Client --> ManageReservations
+Client --> ViewContracts
+Client --> ViewInvoices
+Client --> ViewSanctions
+Client --> ManageProfile

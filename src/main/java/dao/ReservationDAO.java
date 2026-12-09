@@ -10,6 +10,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ReservationDAO {
+    public enum ValidationResult {
+        VALIDEE,
+        DEJA_TRAITEE,
+        VEHICULE_INACTIF,
+        VEHICULE_INDISPONIBLE,
+        ECHEC
+    }
+
     private static final String SELECT_RESERVATIONS_AVEC_AFFICHAGE =
             "SELECT r.*, CONCAT_WS(' ', c.prenom, c.nom) AS nomClientAffichage, " +
             "CONCAT_WS(' ', v.marque, v.modele) AS vehiculeAffichage, " +
@@ -218,6 +226,238 @@ public class ReservationDAO {
             e.printStackTrace();
         }
         return false;
+    }
+
+    /** Valide une demande, réserve le véhicule et crée son contrat dans une seule transaction. */
+    public ValidationResult validerAvecContrat(int reservationId) {
+        String reservationSql = "SELECT idVehicule, dateDebut, dateFin, statut FROM reservation "
+                + "WHERE idReservation = ? FOR UPDATE";
+        String vehicleSql = "SELECT prixJournalier, actif FROM vehicule WHERE idVehicule = ? FOR UPDATE";
+        String overlapSql = "SELECT 1 FROM reservation WHERE idVehicule = ? AND idReservation <> ? "
+                + "AND statut NOT IN ('REFUSEE', 'ANNULEE') AND dateDebut <= ? AND dateFin >= ? LIMIT 1";
+        String updateReservationSql = "UPDATE reservation SET statut = ? "
+                + "WHERE idReservation = ? AND statut = ?";
+        String updateVehicleSql = "UPDATE vehicule SET statut = 'RESERVE' WHERE idVehicule = ?";
+        String contractSql = "INSERT INTO contratlocation (idReservation, dateSignature, dateDebutEffective, "
+                + "dateFinEffective, etatRetour, kilometrageFinal, montantTotal, montantProvisoire, statut, "
+                + "nombreJours, prixJournalier, sousTotal, fraisRetourDiffere, fraisCarburant, "
+                + "fraisRetard, fraisDegradation, remise) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection conn = DatabaseConnection.getInstance().getConnection()) {
+            boolean previousAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                int vehiculeId;
+                LocalDateTime dateDebut;
+                LocalDateTime dateFin;
+                try (PreparedStatement stmt = conn.prepareStatement(reservationSql)) {
+                    stmt.setInt(1, reservationId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next() || !Reservation.STATUT_EN_ATTENTE.equals(rs.getString("statut"))) {
+                            conn.rollback();
+                            return ValidationResult.DEJA_TRAITEE;
+                        }
+                        vehiculeId = rs.getInt("idVehicule");
+                        dateDebut = rs.getTimestamp("dateDebut").toLocalDateTime();
+                        dateFin = rs.getTimestamp("dateFin").toLocalDateTime();
+                    }
+                }
+
+                double prixJournalier;
+                try (PreparedStatement stmt = conn.prepareStatement(vehicleSql)) {
+                    stmt.setInt(1, vehiculeId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next() || !rs.getBoolean("actif")) {
+                            conn.rollback();
+                            return ValidationResult.VEHICULE_INACTIF;
+                        }
+                        prixJournalier = rs.getDouble("prixJournalier");
+                    }
+                }
+
+                // Le verrou sur la ligne véhicule sérialise les validations concurrentes du même véhicule.
+                try (PreparedStatement stmt = conn.prepareStatement(overlapSql)) {
+                    stmt.setInt(1, vehiculeId);
+                    stmt.setInt(2, reservationId);
+                    stmt.setTimestamp(3, Timestamp.valueOf(dateFin));
+                    stmt.setTimestamp(4, Timestamp.valueOf(dateDebut));
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (rs.next()) {
+                            conn.rollback();
+                            return ValidationResult.VEHICULE_INDISPONIBLE;
+                        }
+                    }
+                }
+
+                try (PreparedStatement stmt = conn.prepareStatement(updateReservationSql)) {
+                    stmt.setString(1, Reservation.STATUT_VALIDE);
+                    stmt.setInt(2, reservationId);
+                    stmt.setString(3, Reservation.STATUT_EN_ATTENTE);
+                    if (stmt.executeUpdate() != 1) {
+                        conn.rollback();
+                        return ValidationResult.DEJA_TRAITEE;
+                    }
+                }
+                try (PreparedStatement stmt = conn.prepareStatement(updateVehicleSql)) {
+                    stmt.setInt(1, vehiculeId);
+                    stmt.executeUpdate();
+                }
+
+                int nombreJours = Math.max(1, (int) java.time.Duration.between(dateDebut, dateFin).toDays() + 1);
+                double montantProvisoire = prixJournalier * nombreJours;
+                try (PreparedStatement stmt = conn.prepareStatement(contractSql)) {
+                    stmt.setInt(1, reservationId);
+                    stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
+                    stmt.setTimestamp(3, Timestamp.valueOf(dateDebut));
+                    stmt.setTimestamp(4, Timestamp.valueOf(dateFin));
+                    stmt.setString(5, "BON");
+                    stmt.setInt(6, 0);
+                    stmt.setDouble(7, montantProvisoire);
+                    stmt.setDouble(8, montantProvisoire);
+                    stmt.setString(9, model.Contrat.STATUT_EN_COURS);
+                    stmt.setInt(10, nombreJours);
+                    stmt.setDouble(11, prixJournalier);
+                    stmt.setDouble(12, montantProvisoire);
+                    stmt.setDouble(13, 0);
+                    stmt.setDouble(14, 0);
+                    stmt.setDouble(15, 0);
+                    stmt.setDouble(16, 0);
+                    stmt.setDouble(17, 0);
+                    if (stmt.executeUpdate() != 1) {
+                        throw new SQLException("Le contrat n'a pas été créé.");
+                    }
+                }
+
+                conn.commit();
+                return ValidationResult.VALIDEE;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            } finally {
+                conn.setAutoCommit(previousAutoCommit);
+            }
+        } catch (SQLException | RuntimeException e) {
+            e.printStackTrace();
+            return ValidationResult.ECHEC;
+        }
+    }
+
+    /** Crée une réservation validée au comptoir avec son véhicule et son contrat, atomiquement. */
+    public ValidationResult creerValideeAvecContrat(Reservation reservation) {
+        if (reservation == null || reservation.getDateDebut() == null || reservation.getDateFin() == null
+                || !reservation.getDateFin().isAfter(reservation.getDateDebut())) {
+            return ValidationResult.ECHEC;
+        }
+
+        String vehicleSql = "SELECT prixJournalier, actif FROM vehicule WHERE idVehicule = ? FOR UPDATE";
+        String overlapSql = "SELECT 1 FROM reservation WHERE idVehicule = ? "
+                + "AND statut NOT IN ('REFUSEE', 'ANNULEE') AND dateDebut <= ? AND dateFin >= ? LIMIT 1";
+        String insertReservationSql = "INSERT INTO reservation (idClient, idVehicule, dateDebut, dateFin, "
+                + "statut, lieuPriseEnCharge, lieuRetour) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        String updateVehicleSql = "UPDATE vehicule SET statut = 'RESERVE' WHERE idVehicule = ?";
+        String contractSql = "INSERT INTO contratlocation (idReservation, dateSignature, dateDebutEffective, "
+                + "dateFinEffective, etatRetour, kilometrageFinal, montantTotal, montantProvisoire, statut, "
+                + "nombreJours, prixJournalier, sousTotal, fraisRetourDiffere, fraisCarburant, "
+                + "fraisRetard, fraisDegradation, remise) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection conn = DatabaseConnection.getInstance().getConnection()) {
+            boolean previousAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                double prixJournalier;
+                try (PreparedStatement stmt = conn.prepareStatement(vehicleSql)) {
+                    stmt.setInt(1, reservation.getIdVehicule());
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next() || !rs.getBoolean("actif")) {
+                            conn.rollback();
+                            return ValidationResult.VEHICULE_INACTIF;
+                        }
+                        prixJournalier = rs.getDouble("prixJournalier");
+                    }
+                }
+
+                // Toutes les créations et validations verrouillent le véhicule avant de vérifier les dates.
+                try (PreparedStatement stmt = conn.prepareStatement(overlapSql)) {
+                    stmt.setInt(1, reservation.getIdVehicule());
+                    stmt.setTimestamp(2, Timestamp.valueOf(reservation.getDateFin()));
+                    stmt.setTimestamp(3, Timestamp.valueOf(reservation.getDateDebut()));
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (rs.next()) {
+                            conn.rollback();
+                            return ValidationResult.VEHICULE_INDISPONIBLE;
+                        }
+                    }
+                }
+
+                try (PreparedStatement stmt = conn.prepareStatement(insertReservationSql, Statement.RETURN_GENERATED_KEYS)) {
+                    stmt.setInt(1, reservation.getIdClient());
+                    stmt.setInt(2, reservation.getIdVehicule());
+                    stmt.setTimestamp(3, Timestamp.valueOf(reservation.getDateDebut()));
+                    stmt.setTimestamp(4, Timestamp.valueOf(reservation.getDateFin()));
+                    stmt.setString(5, Reservation.STATUT_VALIDE);
+                    stmt.setString(6, reservation.getLieuPriseEnCharge());
+                    stmt.setString(7, reservation.getLieuRetour());
+                    if (stmt.executeUpdate() != 1) {
+                        throw new SQLException("La réservation n'a pas été créée.");
+                    }
+                    try (ResultSet keys = stmt.getGeneratedKeys()) {
+                        if (!keys.next()) {
+                            throw new SQLException("L'identifiant de la réservation n'a pas été généré.");
+                        }
+                        reservation.setIdReservation(keys.getInt(1));
+                    }
+                }
+
+                try (PreparedStatement stmt = conn.prepareStatement(updateVehicleSql)) {
+                    stmt.setInt(1, reservation.getIdVehicule());
+                    stmt.executeUpdate();
+                }
+
+                int nombreJours = Math.max(1, (int) java.time.Duration.between(
+                        reservation.getDateDebut(), reservation.getDateFin()).toDays() + 1);
+                double montantProvisoire = prixJournalier * nombreJours;
+                try (PreparedStatement stmt = conn.prepareStatement(contractSql)) {
+                    stmt.setInt(1, reservation.getIdReservation());
+                    stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
+                    stmt.setTimestamp(3, Timestamp.valueOf(reservation.getDateDebut()));
+                    stmt.setTimestamp(4, Timestamp.valueOf(reservation.getDateFin()));
+                    stmt.setString(5, "BON");
+                    stmt.setInt(6, 0);
+                    stmt.setDouble(7, montantProvisoire);
+                    stmt.setDouble(8, montantProvisoire);
+                    stmt.setString(9, model.Contrat.STATUT_EN_COURS);
+                    stmt.setInt(10, nombreJours);
+                    stmt.setDouble(11, prixJournalier);
+                    stmt.setDouble(12, montantProvisoire);
+                    for (int index = 13; index <= 17; index++) {
+                        stmt.setDouble(index, 0);
+                    }
+                    if (stmt.executeUpdate() != 1) {
+                        throw new SQLException("Le contrat n'a pas été créé.");
+                    }
+                }
+
+                conn.commit();
+                reservation.setStatut(Reservation.STATUT_VALIDE);
+                return ValidationResult.VALIDEE;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            } finally {
+                conn.setAutoCommit(previousAutoCommit);
+            }
+        } catch (SQLException | RuntimeException e) {
+            e.printStackTrace();
+            return ValidationResult.ECHEC;
+        }
     }
 
     public boolean annulerAvecResiliationContrat(int reservationId) {

@@ -148,6 +148,7 @@ public class PaiementManagementView {
                 super.updateItem(mode, empty);
                 setText(null);
                 setGraphic(empty || mode == null ? null : PaymentModeIcons.graphic(mode));
+                TableViewSupport.setTooltipText(this, empty ? null : PaymentModeIcons.labelFor(mode));
             }
         });
         colMode.setPrefWidth(140);

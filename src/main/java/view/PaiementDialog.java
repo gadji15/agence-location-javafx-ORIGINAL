@@ -30,6 +30,8 @@ public class PaiementDialog {
     private Label infoLabel;
     private Label errorLabel;
     private Label resteLabel;
+    private Label soldeApresVersementLabel;
+    private double soldeInitial;
 
     public PaiementDialog(Facture facture) {
         this.facture = facture;
@@ -93,7 +95,7 @@ public class PaiementDialog {
         modeComboBox = new ComboBox<>();
         modeComboBox.getItems().addAll(
                 "ESPECE", "CARTE", "VIREMENT", "CHEQUE",
-                "MOBILE_MONEY", "WAVE", "ORANGE_MONEY", "FREE_MONEY");
+                "WAVE", "ORANGE_MONEY", "FREE_MONEY");
         modeComboBox.setCellFactory(list -> new PaymentModeCell());
         modeComboBox.setButtonCell(new PaymentModeCell());
         modeComboBox.setPromptText("Sélectionner un mode...");
@@ -111,7 +113,10 @@ public class PaiementDialog {
         Label montantLabel = new Label("Montant payé (FCFA) *");
         montantLabel.setStyle("-fx-font-size: 13; -fx-font-weight: 600; -fx-text-fill: #34495e;");
 
-        montantBox.getChildren().addAll(montantLabel, montantField);
+        Label montantAide = new Label("Le solde restant est proposé. Modifiez-le pour enregistrer un acompte.");
+        montantAide.setWrapText(true);
+        montantAide.setStyle("-fx-font-size: 11; -fx-text-fill: #7f8c8d;");
+        montantBox.getChildren().addAll(montantLabel, montantField, montantAide);
 
         // ===== RÉFÉRENCE =====
         VBox refBox = new VBox();
@@ -189,6 +194,9 @@ public class PaiementDialog {
                 buttonBox
         );
 
+        montantField.textProperty().addListener((obs, oldValue, newValue) -> actualiserSoldePrevisionnel(newValue));
+        actualiserSoldePrevisionnel(montantField.getText());
+
         return root;
     }
 
@@ -229,7 +237,8 @@ public class PaiementDialog {
         resteRow.setSpacing(10);
         Label resteTextLabel = new Label("Reste à payer :");
         resteTextLabel.setStyle("-fx-text-fill: #7f8c8d;");
-        double reste = facture.getMontantTotal() - facture.getMontantPaye();
+        soldeInitial = facture.getResteAPayer();
+        double reste = soldeInitial;
         resteLabel = new Label(FormatUtil.formatFCFA(reste));
         resteLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #e74c3c; -fx-font-size: 16;");
         Region spacer3 = new Region();
@@ -238,12 +247,42 @@ public class PaiementDialog {
 
         Separator sep = new Separator();
 
-        recapBox.getChildren().addAll(recapTitle, totalRow, payeRow, sep, resteRow);
+        HBox projectionRow = new HBox();
+        projectionRow.setSpacing(10);
+        Label projectionTitle = new Label("Solde après ce versement :");
+        projectionTitle.setStyle("-fx-text-fill: #34495e; -fx-font-weight: bold;");
+        soldeApresVersementLabel = new Label("—");
+        soldeApresVersementLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2878a5; -fx-font-size: 15;");
+        Region spacer4 = new Region();
+        HBox.setHgrow(spacer4, Priority.ALWAYS);
+        projectionRow.getChildren().addAll(projectionTitle, spacer4, soldeApresVersementLabel);
+
+        recapBox.getChildren().addAll(recapTitle, totalRow, payeRow, sep, resteRow, projectionRow);
 
         // ✅ montantField existe déjà (créé dans createUI avant l'appel)
         montantField.setText(String.format("%.0f", reste));
 
         return recapBox;
+    }
+
+    private void actualiserSoldePrevisionnel(String montantTexte) {
+        if (soldeApresVersementLabel == null) return;
+        try {
+            double montant = Double.parseDouble(montantTexte == null ? "" : montantTexte.trim());
+            if (!Double.isFinite(montant) || montant <= 0) {
+                soldeApresVersementLabel.setText("Saisissez un montant");
+                soldeApresVersementLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #7f8c8d; -fx-font-size: 13;");
+            } else if (montant > soldeInitial) {
+                soldeApresVersementLabel.setText("Montant supérieur au solde");
+                soldeApresVersementLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #c0392b; -fx-font-size: 13;");
+            } else {
+                soldeApresVersementLabel.setText(FormatUtil.formatFCFA(soldeInitial - montant));
+                soldeApresVersementLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2878a5; -fx-font-size: 15;");
+            }
+        } catch (NumberFormatException e) {
+            soldeApresVersementLabel.setText("Montant invalide");
+            soldeApresVersementLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #c0392b; -fx-font-size: 13;");
+        }
     }
 
     private void enregistrerPaiement() {
@@ -266,7 +305,7 @@ public class PaiementDialog {
         double montant;
         try {
             montant = Double.parseDouble(montantStr);
-            if (montant <= 0) {
+            if (!Double.isFinite(montant) || montant <= 0) {
                 showError("Le montant doit être supérieur à 0.");
                 return;
             }
@@ -276,7 +315,7 @@ public class PaiementDialog {
         }
 
         // Vérifier que le montant ne dépasse pas le reste à payer
-        double reste = facture.getMontantTotal() - facture.getMontantPaye();
+        double reste = facture.getResteAPayer();
         if (montant > reste) {
             showError("Le montant ne peut pas dépasser le reste à payer (" +
                     FormatUtil.formatFCFA(reste) + ").");

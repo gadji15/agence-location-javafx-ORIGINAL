@@ -38,6 +38,7 @@ public class ClientRegisterView {
 
     private void initUI() {
         mainContainer = new BorderPane();
+        mainContainer.getStyleClass().add("register-container");
 
         try {
             java.io.InputStream inputStream = getClass().getResourceAsStream("/images/background.jpg");
@@ -58,6 +59,7 @@ public class ClientRegisterView {
         }
 
         scrollPane = new ScrollPane();
+        scrollPane.getStyleClass().add("register-scroll-pane");
         scrollPane.setFitToWidth(true);
         scrollPane.setFitToHeight(true);
         scrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent; -fx-border-color: transparent;");

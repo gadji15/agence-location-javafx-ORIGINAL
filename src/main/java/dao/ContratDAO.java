@@ -9,6 +9,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ContratDAO {
+    public enum ClotureResultat {
+        SUCCES,
+        CONTRAT_INTROUVABLE,
+        CONTRAT_DEJA_CLOTURE,
+        FACTURE_EXISTANTE,
+        KILOMETRAGE_INVALIDE,
+        MONTANT_INVALIDE,
+        ECHEC
+    }
+
     private static final String SELECT_CONTRATS_AVEC_AFFICHAGE =
             "SELECT c.*, CONCAT_WS(' ', cl.prenom, cl.nom) AS nomClientAffichage, " +
             "CONCAT_WS(' ', v.marque, v.modele) AS vehiculeAffichage " +
@@ -274,62 +284,159 @@ public class ContratDAO {
         return false;
     }
 
-    public boolean cloturer(int contratId, String etatRetour, int kilometrageFinal) {
-        String sql = "UPDATE contratlocation SET etatRetour = ?, kilometrageFinal = ?, statut = ? " +
-                "WHERE idContrat = ? AND statut = ?";
-
-        try (Connection conn = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setString(1, etatRetour);
-            stmt.setInt(2, kilometrageFinal);
-            stmt.setString(3, Contrat.STATUT_TERMINE);
-            stmt.setInt(4, contratId);
-            stmt.setString(5, Contrat.STATUT_EN_COURS);
-
-            int affectedRows = stmt.executeUpdate();
-            return affectedRows > 0;
-
-        } catch (SQLException e) {
-            e.printStackTrace();
+    /** Clôture le contrat et crée les écritures associées dans une seule transaction. */
+    public ClotureResultat cloturerAvecFacture(int contratId, String etatRetour, int kilometrageFinal,
+                                               int nombreJours, double prixJournalier,
+                                               double fraisRetourDiffere, double fraisCarburant,
+                                               double fraisRetard, double fraisDegradation, double remise) {
+        double[] montants = {prixJournalier, fraisRetourDiffere, fraisCarburant,
+                fraisRetard, fraisDegradation, remise};
+        for (double montant : montants) {
+            if (!Double.isFinite(montant) || montant < 0) return ClotureResultat.MONTANT_INVALIDE;
         }
-        return false;
-    }
-
-    // ===== MISE À JOUR DU MONTANT AVEC CALCUL =====
-    public boolean updateMontant(int contratId, int nombreJours, double prixJournalier,
-                                 double fraisRetourDiffere, double fraisCarburant,
-                                 double fraisRetard, double fraisDegradation, double remise) {
+        if (!("BON".equals(etatRetour) || "MOYEN".equals(etatRetour) || "MAUVAIS".equals(etatRetour))
+                || kilometrageFinal < 0 || nombreJours <= 0) {
+            return ClotureResultat.MONTANT_INVALIDE;
+        }
 
         double sousTotal = prixJournalier * nombreJours;
-        double montantTotal = sousTotal + fraisRetourDiffere + fraisCarburant +
-                fraisRetard + fraisDegradation - remise;
+        double montantTotal = sousTotal + fraisRetourDiffere + fraisCarburant
+                + fraisRetard + fraisDegradation - remise;
+        if (!Double.isFinite(montantTotal) || montantTotal < 0) return ClotureResultat.MONTANT_INVALIDE;
 
-        String sql = "UPDATE contratlocation SET nombreJours = ?, prixJournalier = ?, " +
-                "sousTotal = ?, fraisRetourDiffere = ?, fraisCarburant = ?, " +
-                "fraisRetard = ?, fraisDegradation = ?, remise = ?, montantTotal = ? " +
-                "WHERE idContrat = ?";
+        String lockSql = "SELECT c.idReservation, c.statut, r.idClient, r.idVehicule "
+                + "FROM contratlocation c JOIN reservation r ON r.idReservation = c.idReservation "
+                + "WHERE c.idContrat = ? FOR UPDATE";
+        String lockVehicleSql = "SELECT kilometrage FROM vehicule WHERE idVehicule = ? FOR UPDATE";
+        String invoiceExistsSql = "SELECT 1 FROM facture WHERE idContrat = ? LIMIT 1";
+        String closeSql = "UPDATE contratlocation SET etatRetour = ?, kilometrageFinal = ?, nombreJours = ?, "
+                + "prixJournalier = ?, sousTotal = ?, fraisRetourDiffere = ?, fraisCarburant = ?, "
+                + "fraisRetard = ?, fraisDegradation = ?, remise = ?, montantTotal = ?, statut = ? "
+                + "WHERE idContrat = ? AND statut = ?";
+        String invoiceSql = "INSERT INTO facture (idContrat, dateEmission, montantTotal, montantPaye, "
+                + "resteAPayer, statut, pdfPath, datePaiement) VALUES (?, ?, ?, 0, ?, ?, NULL, NULL)";
+        String sanctionSql = "INSERT INTO sanction (idClient, idContrat, idFacture, type, montant, "
+                + "description, dateEnregistrement, statut) VALUES (?, ?, ?, 'DEGRADATION', ?, ?, ?, 'ACTIVE')";
+        String vehicleStatusSql = "UPDATE vehicule v SET v.kilometrage = ?, v.statut = CASE "
+                + "WHEN v.actif = FALSE THEN v.statut "
+                + "WHEN EXISTS (SELECT 1 FROM reservation r WHERE r.idVehicule = v.idVehicule "
+                + "AND r.idReservation <> ? AND r.statut = 'VALIDE') THEN 'RESERVE' "
+                + "ELSE 'DISPONIBLE' END WHERE v.idVehicule = ?";
 
-        try (Connection conn = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+        try (Connection conn = DatabaseConnection.getInstance().getConnection()) {
+            boolean previousAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                int reservationId;
+                int clientId;
+                int vehiculeId;
+                try (PreparedStatement stmt = conn.prepareStatement(lockSql)) {
+                    stmt.setInt(1, contratId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return ClotureResultat.CONTRAT_INTROUVABLE;
+                        }
+                        if (!Contrat.STATUT_EN_COURS.equals(rs.getString("statut"))) {
+                            conn.rollback();
+                            return ClotureResultat.CONTRAT_DEJA_CLOTURE;
+                        }
+                        reservationId = rs.getInt("idReservation");
+                        clientId = rs.getInt("idClient");
+                        vehiculeId = rs.getInt("idVehicule");
+                    }
+                }
 
-            stmt.setInt(1, nombreJours);
-            stmt.setDouble(2, prixJournalier);
-            stmt.setDouble(3, sousTotal);
-            stmt.setDouble(4, fraisRetourDiffere);
-            stmt.setDouble(5, fraisCarburant);
-            stmt.setDouble(6, fraisRetard);
-            stmt.setDouble(7, fraisDegradation);
-            stmt.setDouble(8, remise);
-            stmt.setDouble(9, montantTotal);
-            stmt.setInt(10, contratId);
+                try (PreparedStatement stmt = conn.prepareStatement(lockVehicleSql)) {
+                    stmt.setInt(1, vehiculeId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next()) throw new SQLException("Véhicule associé au contrat introuvable.");
+                        if (kilometrageFinal < rs.getInt("kilometrage")) {
+                            conn.rollback();
+                            return ClotureResultat.KILOMETRAGE_INVALIDE;
+                        }
+                    }
+                }
 
-            return stmt.executeUpdate() > 0;
+                try (PreparedStatement stmt = conn.prepareStatement(invoiceExistsSql)) {
+                    stmt.setInt(1, contratId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (rs.next()) {
+                            conn.rollback();
+                            return ClotureResultat.FACTURE_EXISTANTE;
+                        }
+                    }
+                }
 
-        } catch (SQLException e) {
+                try (PreparedStatement stmt = conn.prepareStatement(closeSql)) {
+                    stmt.setString(1, etatRetour);
+                    stmt.setInt(2, kilometrageFinal);
+                    stmt.setInt(3, nombreJours);
+                    stmt.setDouble(4, prixJournalier);
+                    stmt.setDouble(5, sousTotal);
+                    stmt.setDouble(6, fraisRetourDiffere);
+                    stmt.setDouble(7, fraisCarburant);
+                    stmt.setDouble(8, fraisRetard);
+                    stmt.setDouble(9, fraisDegradation);
+                    stmt.setDouble(10, remise);
+                    stmt.setDouble(11, montantTotal);
+                    stmt.setString(12, Contrat.STATUT_TERMINE);
+                    stmt.setInt(13, contratId);
+                    stmt.setString(14, Contrat.STATUT_EN_COURS);
+                    if (stmt.executeUpdate() != 1) throw new SQLException("Le contrat n'a pas pu être clôturé.");
+                }
+
+                int factureId;
+                try (PreparedStatement stmt = conn.prepareStatement(invoiceSql, Statement.RETURN_GENERATED_KEYS)) {
+                    stmt.setInt(1, contratId);
+                    stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
+                    stmt.setDouble(3, montantTotal);
+                    stmt.setDouble(4, montantTotal);
+                    stmt.setString(5, model.Facture.STATUT_NON_PAYEE);
+                    if (stmt.executeUpdate() != 1) throw new SQLException("La facture n'a pas été créée.");
+                    try (ResultSet keys = stmt.getGeneratedKeys()) {
+                        if (!keys.next()) throw new SQLException("L'identifiant de la facture n'a pas été généré.");
+                        factureId = keys.getInt(1);
+                    }
+                }
+
+                if (fraisDegradation > 0) {
+                    try (PreparedStatement stmt = conn.prepareStatement(sanctionSql)) {
+                        stmt.setInt(1, clientId);
+                        stmt.setInt(2, contratId);
+                        stmt.setInt(3, factureId);
+                        stmt.setDouble(4, fraisDegradation);
+                        stmt.setString(5, "Frais de dégradation constatés au retour du véhicule. État : " + etatRetour);
+                        stmt.setTimestamp(6, Timestamp.valueOf(LocalDateTime.now()));
+                        if (stmt.executeUpdate() != 1) throw new SQLException("La sanction n'a pas été créée.");
+                    }
+                }
+
+                try (PreparedStatement stmt = conn.prepareStatement(vehicleStatusSql)) {
+                    stmt.setInt(1, kilometrageFinal);
+                    stmt.setInt(2, reservationId);
+                    stmt.setInt(3, vehiculeId);
+                    // L'UPDATE peut légitimement laisser le véhicule à RESERVE si une autre
+                    // réservation validée existe ; le véhicule a déjà été verrouillé et trouvé.
+                    stmt.executeUpdate();
+                }
+
+                conn.commit();
+                return ClotureResultat.SUCCES;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            } finally {
+                conn.setAutoCommit(previousAutoCommit);
+            }
+        } catch (SQLException | RuntimeException e) {
             e.printStackTrace();
+            return ClotureResultat.ECHEC;
         }
-        return false;
     }
 
     public boolean delete(int id) {

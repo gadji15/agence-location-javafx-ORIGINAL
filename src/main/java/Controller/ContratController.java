@@ -2,18 +2,15 @@ package Controller;
 
 import dao.ClientDao;
 import dao.ContratDAO;
-import dao.FactureDAO;
 import dao.ReservationDAO;
-import dao.SanctionDAO;
 import dao.VehiculeDAO;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 import javafx.geometry.Insets;
 import model.Client;
 import model.Contrat;
-import model.Facture;
 import model.Reservation;
-import model.Sanction;
 import model.Vehicule;
 import utils.AsyncDataLoader;
 import utils.FormatUtil;
@@ -21,7 +18,6 @@ import utils.NotificationManager;
 import utils.PDFGenerator;
 import view.ContratManagementView;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,8 +28,6 @@ public class ContratController {
     private ReservationDAO reservationDAO;
     private ClientDao clientDAO;
     private VehiculeDAO vehiculeDAO;
-    private FactureDAO factureDAO;
-    private SanctionDAO sanctionDAO;
 
     public ContratController(ContratManagementView view) {
         this.view = view;
@@ -41,8 +35,6 @@ public class ContratController {
         this.reservationDAO = new ReservationDAO();
         this.clientDAO = new ClientDao();
         this.vehiculeDAO = new VehiculeDAO();
-        this.factureDAO = new FactureDAO();
-        this.sanctionDAO = new SanctionDAO();
 
         view.setCallback(new ContratManagementView.ContratCallback() {
             @Override
@@ -107,9 +99,23 @@ public class ContratController {
 
     // ===== CLÔTURE DU CONTRAT AVEC GÉNÉRATION AUTO FACTURE + SANCTION =====
     private void showCloturerDialog(Contrat contrat) {
+        Reservation reservation = reservationDAO.getById(contrat.getIdReservation());
+        if (reservation == null) {
+            NotificationManager.showError("Clôture impossible",
+                    "La réservation liée à ce contrat est introuvable.");
+            return;
+        }
+        Vehicule vehicule = vehiculeDAO.getById(reservation.getIdVehicule());
+        if (vehicule == null) {
+            NotificationManager.showError("Clôture impossible",
+                    "Le véhicule lié à ce contrat est introuvable.");
+            return;
+        }
+
+        int dernierKilometrageEnregistre = vehicule.getKilometrage();
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Clôture du contrat");
-        dialog.setHeaderText("Clôturer le contrat #" + contrat.getIdContrat());
+        dialog.setHeaderText("Contrat #" + contrat.getIdContrat() + " — " + vehicule.getFullName());
 
         GridPane grid = new GridPane();
         grid.setHgap(10);
@@ -118,6 +124,20 @@ public class ContratController {
 
         int row = 0;
 
+        VBox kilometrageReference = new VBox(5);
+        kilometrageReference.setPadding(new Insets(11));
+        kilometrageReference.setStyle("-fx-background-color: #eef6fb; -fx-background-radius: 6; "
+                + "-fx-border-color: #c9e2f2; -fx-border-radius: 6;");
+        Label referenceLabel = new Label("Dernier relevé enregistré : "
+                + formatKilometrage(dernierKilometrageEnregistre) + " km");
+        referenceLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #245b78;");
+        Label referenceHelp = new Label("Repère issu de la fiche véhicule. Relevez le compteur physique au retour.");
+        referenceHelp.setWrapText(true);
+        referenceHelp.setStyle("-fx-font-size: 11; -fx-text-fill: #526773;");
+        kilometrageReference.getChildren().addAll(referenceLabel, referenceHelp);
+        grid.add(kilometrageReference, 0, row, 2, 1);
+
+        row++;
         ComboBox<String> etatRetourCombo = new ComboBox<>();
         etatRetourCombo.getItems().addAll("BON", "MOYEN", "MAUVAIS");
         etatRetourCombo.setValue("BON");
@@ -126,9 +146,33 @@ public class ContratController {
 
         row++;
         TextField kilometrageField = new TextField();
-        kilometrageField.setPromptText("Kilométrage final");
-        grid.add(new Label("Kilométrage final * :"), 0, row);
+        kilometrageField.setPromptText("Lecture réelle du compteur (km)");
+        kilometrageField.setPrefWidth(250);
+        grid.add(new Label("Kilométrage au retour * :"), 0, row);
         grid.add(kilometrageField, 1, row);
+
+        row++;
+        Label kilometrageEcartLabel = new Label("Écart avec le dernier relevé : à saisir");
+        kilometrageEcartLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #64748b;");
+        grid.add(kilometrageEcartLabel, 0, row, 2, 1);
+
+        kilometrageField.textProperty().addListener((obs, oldValue, newValue) -> {
+            try {
+                int kilometrageRetour = Integer.parseInt(newValue.trim());
+                if (kilometrageRetour < dernierKilometrageEnregistre) {
+                    kilometrageEcartLabel.setText("La valeur doit être au moins égale au dernier relevé ("
+                            + formatKilometrage(dernierKilometrageEnregistre) + " km).");
+                    kilometrageEcartLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #c0392b;");
+                } else {
+                    kilometrageEcartLabel.setText("Écart avec le dernier relevé : "
+                            + formatKilometrage(kilometrageRetour - dernierKilometrageEnregistre) + " km");
+                    kilometrageEcartLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #64748b;");
+                }
+            } catch (NumberFormatException e) {
+                kilometrageEcartLabel.setText("Saisissez la valeur lue sur le compteur du véhicule.");
+                kilometrageEcartLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #64748b;");
+            }
+        });
 
         row++;
         int nombreJours = (int) java.time.Duration.between(
@@ -253,6 +297,7 @@ public class ContratController {
 
         calculerMontant.run();
 
+        dialog.getDialogPane().setPrefWidth(560);
         dialog.getDialogPane().setContent(grid);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
@@ -274,111 +319,60 @@ public class ContratController {
                 return;
             }
 
-            double prix = parseDouble(prixJournalierField.getText());
-            double fraisRetour = parseDouble(fraisRetourField.getText());
-            double fraisCarburant = parseDouble(fraisCarburantField.getText());
-            double fraisRetard = parseDouble(fraisRetardField.getText());
-            double fraisDegradation = parseDouble(fraisDegradationField.getText());
-            double remise = parseDouble(remiseField.getText());
-
-            if (contratDAO.cloturer(contrat.getIdContrat(), etatRetour, kilometrageFinal)) {
-                contratDAO.updateMontant(contrat.getIdContrat(), nombreJours, prix,
-                        fraisRetour, fraisCarburant, fraisRetard, fraisDegradation, remise);
-
-                // ===== LIBÉRATION AUTOMATIQUE DU VÉHICULE =====
-                libererVehiculeApresCloture(contrat.getIdReservation());
-
-                // ===== GÉNÉRATION AUTOMATIQUE DE LA FACTURE =====
-                genererFactureAutomatique(contrat.getIdContrat());
-
-                // ===== CRÉATION AUTOMATIQUE DE SANCTION (si dégradation) =====
-                if (fraisDegradation > 0) {
-                    creerSanctionAutomatique(contrat, fraisDegradation, etatRetour);
-                }
-
-                double sousTotal = prix * nombreJours;
-                double montantTotal = sousTotal + fraisRetour + fraisCarburant +
-                        fraisRetard + fraisDegradation - remise;
-
-                NotificationManager.showSuccess("Clôturé",
-                        "Contrat #" + contrat.getIdContrat() + " clôturé !\n" +
-                                "Montant total : " + FormatUtil.formatFCFA(montantTotal) + "\n" +
-                                "Facture générée automatiquement" +
-                                (fraisDegradation > 0 ? "\nSanction créée pour dégradation" : ""));
-                loadContrats();
-            } else {
-                NotificationManager.showError("Erreur", "Erreur lors de la clôture du contrat.");
+            final double prix;
+            final double fraisRetour;
+            final double fraisCarburant;
+            final double fraisRetard;
+            final double fraisDegradation;
+            final double remise;
+            try {
+                prix = parseDouble(prixJournalierField.getText());
+                fraisRetour = parseDouble(fraisRetourField.getText());
+                fraisCarburant = parseDouble(fraisCarburantField.getText());
+                fraisRetard = parseDouble(fraisRetardField.getText());
+                fraisDegradation = parseDouble(fraisDegradationField.getText());
+                remise = parseDouble(remiseField.getText());
+            } catch (NumberFormatException e) {
+                NotificationManager.showError("Montant invalide",
+                        "Saisissez un nombre valide dans chaque champ de montant.");
+                return;
             }
-        }
-    }
 
-    // ===== GÉNÉRATION AUTOMATIQUE DE LA FACTURE =====
-    private void genererFactureAutomatique(int contratId) {
-        if (factureDAO.contratHasFacture(contratId)) {
-            System.out.println("ℹ️ Une facture existe déjà pour le contrat #" + contratId);
-            return;
-        }
+            double montantTotal = prix * nombreJours + fraisRetour + fraisCarburant
+                    + fraisRetard + fraisDegradation - remise;
+            if (!Double.isFinite(montantTotal) || prix < 0 || fraisRetour < 0
+                    || fraisCarburant < 0 || fraisRetard < 0 || fraisDegradation < 0
+                    || remise < 0 || montantTotal < 0) {
+                NotificationManager.showError("Montant invalide",
+                        "Les montants doivent être positifs ou nuls et le total ne peut pas être négatif.");
+                return;
+            }
 
-        Contrat contrat = contratDAO.getById(contratId);
-        if (contrat == null) return;
-
-        Facture facture = new Facture();
-        facture.setIdContrat(contratId);
-        facture.setDateEmission(LocalDateTime.now());
-        facture.setMontantTotal(contrat.getMontantTotal());
-        facture.setStatut(Facture.STATUT_NON_PAYEE);
-        facture.setMontantPaye(0);
-        facture.setResteAPayer(contrat.getMontantTotal());
-        facture.setPdfPath(null);
-        facture.setDatePaiement(null);
-
-        if (factureDAO.create(facture)) {
-            System.out.println("✅ Facture #" + facture.getIdFacture() +
-                    " créée automatiquement pour le contrat #" + contratId);
-            NotificationManager.showInfo("Facture générée",
-                    "Facture #" + facture.getIdFacture() + " créée.\n" +
-                            "Montant : " + FormatUtil.formatFCFA(contrat.getMontantTotal()));
-        } else {
-            NotificationManager.showError("Erreur", "Erreur lors de la création de la facture.");
-        }
-    }
-
-    // ===== CRÉATION AUTOMATIQUE DE SANCTION =====
-    private void creerSanctionAutomatique(Contrat contrat, double fraisDegradation, String etatRetour) {
-        if (sanctionDAO.contratHasSanction(contrat.getIdContrat())) {
-            System.out.println("ℹ️ Une sanction existe déjà pour le contrat #" + contrat.getIdContrat());
-            return;
-        }
-
-        Reservation reservation = reservationDAO.getById(contrat.getIdReservation());
-        if (reservation == null) {
-            System.out.println("❌ Réservation non trouvée pour le contrat #" + contrat.getIdContrat());
-            return;
-        }
-
-        // ✅ NOUVEAU : récupérer la facture liée au contrat pour renseigner idFacture
-        Facture facture = factureDAO.getByContrat(contrat.getIdContrat());
-
-        Sanction sanction = new Sanction();
-        sanction.setIdClient(reservation.getIdClient());
-        sanction.setIdContrat(contrat.getIdContrat());
-        sanction.setIdFacture(facture != null ? facture.getIdFacture() : null);   // ✅
-        sanction.setType("DEGRADATION");
-        sanction.setMontant(fraisDegradation);
-        sanction.setDescription("Frais de dégradation constatés au retour du véhicule. " +
-                "État du retour : " + etatRetour);
-        sanction.setDateEnregistrement(LocalDateTime.now());
-        sanction.setStatut("ACTIVE");
-
-        if (sanctionDAO.create(sanction)) {
-            System.out.println("✅ Sanction #" + sanction.getIdSanction() +
-                    " créée automatiquement (Montant : " + fraisDegradation + " FCFA)" +
-                    " - liée à la facture #" + (facture != null ? facture.getIdFacture() : "N/A"));
-            NotificationManager.showWarning("Sanction créée",
-                    "Sanction #" + sanction.getIdSanction() + " créée pour le client.\n" +
-                            "Montant : " + FormatUtil.formatFCFA(fraisDegradation));
-        } else {
-            NotificationManager.showError("Erreur", "Erreur lors de la création de la sanction.");
+            ContratDAO.ClotureResultat cloture = contratDAO.cloturerAvecFacture(
+                    contrat.getIdContrat(), etatRetour, kilometrageFinal, nombreJours, prix,
+                    fraisRetour, fraisCarburant, fraisRetard, fraisDegradation, remise);
+            switch (cloture) {
+                case SUCCES -> {
+                    NotificationManager.showSuccess("Contrat clôturé",
+                            "Contrat #" + contrat.getIdContrat() + " clôturé.\n"
+                                    + "Montant total : " + FormatUtil.formatFCFA(montantTotal) + "\n"
+                                    + "Facture générée automatiquement"
+                                    + (fraisDegradation > 0 ? "\nSanction créée pour dégradation" : ""));
+                    loadContrats();
+                }
+                case CONTRAT_INTROUVABLE -> NotificationManager.showError("Clôture impossible",
+                        "Le contrat n’existe plus. Actualisez la liste puis réessayez.");
+                case CONTRAT_DEJA_CLOTURE -> NotificationManager.showError("Clôture impossible",
+                        "Ce contrat n’est plus en cours. Actualisez la liste.");
+                case FACTURE_EXISTANTE -> NotificationManager.showError("Clôture impossible",
+                        "Une facture existe déjà pour ce contrat. Aucune modification n’a été appliquée.");
+                case KILOMETRAGE_INVALIDE -> NotificationManager.showError("Kilométrage invalide",
+                        "Le kilométrage final doit être supérieur ou égal au kilométrage actuel du véhicule.");
+                case MONTANT_INVALIDE -> NotificationManager.showError("Montant invalide",
+                        "Vérifiez les montants, la durée et le kilométrage saisis.");
+                default -> NotificationManager.showError("Clôture échouée",
+                        "La clôture complète n’a pas abouti. Aucune confirmation ne peut être affichée.");
+            }
         }
     }
 
@@ -452,10 +446,11 @@ public class ContratController {
     }
 
     private double parseDouble(String value) {
-        try {
-            return Double.parseDouble(value.trim());
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+        if (value == null || value.isBlank()) throw new NumberFormatException("Montant vide");
+        return Double.parseDouble(value.trim());
+    }
+
+    private String formatKilometrage(int kilometrage) {
+        return java.text.NumberFormat.getIntegerInstance(java.util.Locale.FRANCE).format(kilometrage);
     }
 }

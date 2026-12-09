@@ -5,7 +5,6 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import model.*;
 import utils.AsyncDataLoader;
-import utils.FormatUtil;
 import utils.NotificationManager;
 import view.ReservationManagementView;
 
@@ -201,11 +200,6 @@ public class ReservationController {
 
         view.clearFormError();
 
-        if (!reservationDAO.isVehiculeAvailable(vehicule.getIdVehicule(), dateDebut, dateFin)) {
-            view.showFormError("Ce véhicule a déjà une réservation sur cette période !");
-            return;
-        }
-
         String lieuPriseEnCharge = parkingPrise.getNom();
         String lieuRetour = parkingRetour.getNom();
 
@@ -220,22 +214,18 @@ public class ReservationController {
                 lieuRetour
         );
 
-        if (reservationDAO.create(reservation)) {
-            // ===== METTRE LE VÉHICULE EN RESERVE =====
-            vehiculeDAO.updateStatut(vehicule.getIdVehicule(), "RESERVE");
-            System.out.println("✅ Véhicule #" + vehicule.getIdVehicule() + " → RESERVE");
-
-            // ===== CRÉATION AUTOMATIQUE DU CONTRAT =====
-            creerContratAutomatique(reservation, vehicule);
-
-            view.hideReservationForm();
-            loadReservations();
-            NotificationManager.showSuccess("Réservation validée",
-                    "La réservation N°" + reservation.getIdReservation() + " a été créée et validée pour " +
-                            client.getPrenom() + " " + client.getNom() + "\n" +
-                            "Un contrat a été généré automatiquement.");
-        } else {
-            view.showFormError("Erreur lors de la création de la réservation.");
+        ReservationDAO.ValidationResult creation = reservationDAO.creerValideeAvecContrat(reservation);
+        switch (creation) {
+            case VALIDEE -> {
+                view.hideReservationForm();
+                loadReservations();
+                NotificationManager.showSuccess("Réservation validée",
+                        "La réservation N°" + reservation.getIdReservation() + " a été créée et validée pour " +
+                                client.getPrenom() + " " + client.getNom() + ". Le contrat a été créé.");
+            }
+            case VEHICULE_INACTIF -> view.showFormError("Ce véhicule a été désactivé. La réservation n'a pas été créée.");
+            case VEHICULE_INDISPONIBLE -> view.showFormError("Ce véhicule a déjà une réservation sur cette période.");
+            default -> view.showFormError("La réservation n'a pas été créée. Vérifiez les données puis réessayez.");
         }
     }
 
@@ -246,16 +236,20 @@ public class ReservationController {
                 lieuPriseEnCharge, lieuRetour
         );
 
-        if (reservationDAO.create(reservation)) {
-            Vehicule vehicule = vehiculeDAO.getById(vehiculeId);
-            if (vehicule != null) {
-                vehiculeDAO.updateStatut(vehiculeId, "RESERVE");
-                creerContratAutomatique(reservation, vehicule);
-            }
-
+        ReservationDAO.ValidationResult creation = reservationDAO.creerValideeAvecContrat(reservation);
+        if (creation == ReservationDAO.ValidationResult.VALIDEE) {
             NotificationManager.showSuccess("Réservation créée",
-                    "La réservation N°" + reservation.getIdReservation() + " a été créée !");
+                    "La réservation N°" + reservation.getIdReservation() + " a été créée avec son contrat.");
             loadReservations();
+        } else if (creation == ReservationDAO.ValidationResult.VEHICULE_INDISPONIBLE) {
+            NotificationManager.showError("Période indisponible",
+                    "Le véhicule a déjà une réservation sur cette période.");
+        } else if (creation == ReservationDAO.ValidationResult.VEHICULE_INACTIF) {
+            NotificationManager.showError("Véhicule indisponible",
+                    "Ce véhicule est désactivé. La réservation n'a pas été créée.");
+        } else {
+            NotificationManager.showError("Échec de création",
+                    "La réservation n'a pas été créée. Vérifiez les données puis réessayez.");
         }
     }
 
@@ -313,64 +307,24 @@ public class ReservationController {
 
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
-            if (reservationDAO.updateStatut(reservation.getIdReservation(), Reservation.STATUT_VALIDE)) {
-                vehiculeDAO.updateStatut(vehicule.getIdVehicule(), "RESERVE");
-                creerContratAutomatique(reservation, vehicule);
-
-                NotificationManager.showSuccess("Validée",
-                        "Réservation #" + reservation.getIdReservation() + " validée !\n" +
-                                "Contrat créé automatiquement.");
-                loadReservations();
-            } else {
-                NotificationManager.showError("Erreur", "Erreur lors de l'acceptation.");
+            ReservationDAO.ValidationResult validation =
+                    reservationDAO.validerAvecContrat(reservation.getIdReservation());
+            switch (validation) {
+                case VALIDEE -> {
+                    NotificationManager.showSuccess("Validée",
+                            "Réservation #" + reservation.getIdReservation() + " validée.\n" +
+                                    "Le véhicule est réservé et le contrat a été créé.");
+                    loadReservations();
+                }
+                case DEJA_TRAITEE -> NotificationManager.showError("Réservation déjà traitée",
+                        "Cette réservation n'est plus en attente. Actualisez la liste.");
+                case VEHICULE_INACTIF -> NotificationManager.showError("Véhicule indisponible",
+                        "Ce véhicule a été désactivé. La réservation n'a pas été validée.");
+                case VEHICULE_INDISPONIBLE -> NotificationManager.showError("Période indisponible",
+                        "Une autre réservation recouvre cette période. La réservation n'a pas été validée.");
+                case ECHEC -> NotificationManager.showError("Échec de validation",
+                        "Aucune modification n'a été conservée. Vérifiez la base puis réessayez.");
             }
-        }
-    }
-
-    // ===== MÉTHODE DE CRÉATION AUTOMATIQUE DU CONTRAT =====
-    private void creerContratAutomatique(Reservation reservation, Vehicule vehicule) {
-        if (contratDAO.reservationHasContrat(reservation.getIdReservation())) {
-            System.out.println("ℹ️ Un contrat existe déjà pour la réservation #" + reservation.getIdReservation());
-            return;
-        }
-
-        int nombreJours = (int) java.time.Duration.between(
-                reservation.getDateDebut(),
-                reservation.getDateFin()
-        ).toDays() + 1;
-
-        double prixJournalier = vehicule.getPrixJournalier();
-        double sousTotal = prixJournalier * nombreJours;
-        double montantTotal = sousTotal;
-
-        Contrat contrat = new Contrat();
-        contrat.setIdReservation(reservation.getIdReservation());
-        contrat.setDateSignature(LocalDateTime.now());
-        contrat.setDateDebutEffective(reservation.getDateDebut());
-        contrat.setDateFinEffective(reservation.getDateFin());
-        contrat.setEtatRetour("BON");
-        contrat.setKilometrageFinal(0);
-        contrat.setMontantTotal(montantTotal);
-        contrat.setMontantProvisoire(montantTotal);   // ← MONTANT PROVISOIRE
-        contrat.setStatut(Contrat.STATUT_EN_COURS);
-
-        contrat.setNombreJours(nombreJours);
-        contrat.setPrixJournalier(prixJournalier);
-        contrat.setSousTotal(sousTotal);
-        contrat.setFraisRetourDiffere(0);
-        contrat.setFraisCarburant(0);
-        contrat.setFraisRetard(0);
-        contrat.setFraisDegradation(0);
-        contrat.setRemise(0);
-
-        if (contratDAO.create(contrat)) {
-            System.out.println("✅ Contrat #" + contrat.getIdContrat() +
-                    " créé automatiquement pour la réservation #" + reservation.getIdReservation());
-            NotificationManager.showInfo("Contrat créé",
-                    "Contrat #" + contrat.getIdContrat() + " créé automatiquement.\n" +
-                            "Montant provisoire : " + FormatUtil.formatFCFA(montantTotal));
-        } else {
-            NotificationManager.showError("Erreur", "Erreur lors de la création du contrat.");
         }
     }
 

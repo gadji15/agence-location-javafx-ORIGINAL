@@ -1,0 +1,61 @@
+usecase-beta
+direction LR
+
+actor Visitor("Visiteur")
+actor Client("Client")
+actor Admin("Administrateur")
+
+systemBoundary "Agence de location de véhicules"
+  Register("Créer un compte client")
+  Login("Se connecter")
+  Logout("Se déconnecter")
+
+  BrowseVehicles("Consulter et rechercher les véhicules")
+  CreateReservation("Créer une réservation")
+  ViewReservations("Consulter ses réservations")
+  CancelReservation("Annuler une réservation")
+  ViewContracts("Consulter ses contrats")
+  ViewInvoices("Consulter ses factures")
+  ViewSanctions("Consulter ses sanctions")
+  UpdateProfile("Modifier son profil")
+  ChangePassword("Changer son mot de passe")
+
+  ManageClients("Gérer les clients")
+  ManageVehicles("Gérer les véhicules")
+  ManageParking("Gérer les parkings")
+  ProcessReservations("Traiter les réservations")
+  ManageContracts("Gérer les contrats")
+  ManageInvoices("Gérer les factures")
+  ManagePayments("Consulter et enregistrer les paiements")
+  ManageSanctions("Gérer les sanctions")
+  ViewDashboard("Consulter le tableau de bord")
+  ViewStatistics("Consulter les statistiques")
+end
+
+Visitor --> Register
+Visitor --> Login
+
+Client --> Login
+Client --> Logout
+Client --> BrowseVehicles
+Client --> CreateReservation
+Client --> ViewReservations
+Client --> CancelReservation
+Client --> ViewContracts
+Client --> ViewInvoices
+Client --> ViewSanctions
+Client --> UpdateProfile
+Client --> ChangePassword
+
+Admin --> Login
+Admin --> Logout
+Admin --> ManageClients
+Admin --> ManageVehicles
+Admin --> ManageParking
+Admin --> ProcessReservations
+Admin --> ManageContracts
+Admin --> ManageInvoices
+Admin --> ManagePayments
+Admin --> ManageSanctions
+Admin --> ViewDashboard
+Admin --> ViewStatistics

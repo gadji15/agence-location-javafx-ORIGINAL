@@ -4,6 +4,7 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
+import javafx.scene.text.Text;
 
 import java.util.Locale;
 
@@ -11,8 +12,6 @@ import java.util.Locale;
 public final class TableViewSupport {
     private static final double DEFAULT_MIN_COLUMN_WIDTH = 44;
     private static final double ACTION_MIN_COLUMN_WIDTH = 145;
-    private static final int TOOLTIP_THRESHOLD = 18;
-
     private TableViewSupport() {
     }
 
@@ -40,25 +39,59 @@ public final class TableViewSupport {
     private static <S, T> void configureTextCell(TableColumn<S, T> column) {
         column.setCellFactory(ignored -> new TableCell<>() {
             private final Tooltip fullValueTooltip = new Tooltip();
+            private String fullValue;
+
+            {
+                widthProperty().addListener((obs, oldWidth, newWidth) -> updateOverflowTooltip());
+                fontProperty().addListener((obs, oldFont, newFont) -> updateOverflowTooltip());
+                paddingProperty().addListener((obs, oldPadding, newPadding) -> updateOverflowTooltip());
+            }
 
             @Override
             protected void updateItem(T item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) {
+                    fullValue = null;
                     setText(null);
                     setTooltip(null);
                     return;
                 }
 
-                String value = String.valueOf(item);
-                setText(value);
-                if (value.length() >= TOOLTIP_THRESHOLD) {
-                    fullValueTooltip.setText(value);
+                fullValue = String.valueOf(item);
+                setText(fullValue);
+                updateOverflowTooltip();
+            }
+
+            private void updateOverflowTooltip() {
+                if (isEmpty() || fullValue == null || getWidth() <= 0) {
+                    setTooltip(null);
+                    return;
+                }
+
+                Text measuredText = new Text(fullValue);
+                measuredText.setFont(getFont());
+                double availableWidth = getWidth() - getPadding().getLeft() - getPadding().getRight();
+                if (measuredText.getLayoutBounds().getWidth() > availableWidth + 1) {
+                    fullValueTooltip.setText(fullValue);
                     setTooltip(fullValueTooltip);
                 } else {
                     setTooltip(null);
                 }
             }
         });
+    }
+
+    /** Adds a descriptive tooltip to custom cells that display an icon instead of their text value. */
+    public static void setTooltipText(TableCell<?, ?> cell, String text) {
+        if (cell == null || text == null || text.isBlank()) {
+            if (cell != null) cell.setTooltip(null);
+            return;
+        }
+        Tooltip tooltip = cell.getTooltip();
+        if (tooltip == null) {
+            tooltip = new Tooltip();
+            cell.setTooltip(tooltip);
+        }
+        tooltip.setText(text);
     }
 }

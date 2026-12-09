@@ -13,6 +13,19 @@
     -fx-background-repeat: no-repeat;
 }
 
+/* Écran d'inscription : le ScrollPane doit laisser voir le fond du conteneur. */
+.root.register-container {
+    -fx-background-image: url('../images/background.jpg');
+    -fx-background-size: cover;
+    -fx-background-position: center;
+    -fx-background-repeat: no-repeat;
+}
+
+.register-scroll-pane,
+.register-scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
 /* Panneau de connexion */
 .login-panel {
     -fx-background-color: rgba(255, 255, 255, 0.95);
