@@ -138,17 +138,12 @@ public class ReservationController {
         Client newClient = new Client(nom, prenom, email, telephone, adresse, true);
 
         if (clientDAO.create(newClient)) {
+            // Ajouter directement le client inséré évite de recharger et de
+            // réinitialiser les autres choix déjà saisis dans la réservation.
+            view.hideNewClientForm();
+            view.addAndSelectClient(newClient);
             NotificationManager.showSuccess("Client créé",
                     "Le client " + prenom + " " + nom + " a été créé !");
-            view.hideNewClientForm();
-            loadClientsVehiculesParkings();
-
-            for (Client c : view.getClientComboBox().getItems()) {
-                if (c.getIdClient() == newClient.getIdClient()) {
-                    view.getClientComboBox().setValue(c);
-                    break;
-                }
-            }
         } else {
             view.showNewClientError("Erreur lors de la création du client.");
         }
@@ -224,7 +219,10 @@ public class ReservationController {
                                 client.getPrenom() + " " + client.getNom() + ". Le contrat a été créé.");
             }
             case VEHICULE_INACTIF -> view.showFormError("Ce véhicule a été désactivé. La réservation n'a pas été créée.");
-            case VEHICULE_INDISPONIBLE -> view.showFormError("Ce véhicule a déjà une réservation sur cette période.");
+            case VEHICULE_INDISPONIBLE -> {
+                view.showFormError("Ce véhicule vient d'être réservé sur cette période. Vérifiez sa disponibilité.");
+                view.refreshVehicleAvailability();
+            }
             default -> view.showFormError("La réservation n'a pas été créée. Vérifiez les données puis réessayez.");
         }
     }
@@ -265,7 +263,7 @@ public class ReservationController {
             NotificationManager.showSuccess("Client créé",
                     "Le client " + prenom + " " + nom + " a été créé !");
             view.hideNewClientForm();
-            loadClientsVehiculesParkings();
+            view.addAndSelectClient(newClient);
         } else {
             view.showNewClientError("Erreur lors de la création du client.");
         }

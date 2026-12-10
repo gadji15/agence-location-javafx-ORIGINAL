@@ -6,7 +6,6 @@ import javafx.scene.image.ImageView;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.StackPane;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
@@ -16,11 +15,18 @@ import java.util.Map;
 
 public final class PaymentModeIcons {
     private static final Map<String, String> BRAND_LOGO_PATHS = Map.of(
-            "WAVE", "/images/payment/wave-logo.png",
-            "ORANGE_MONEY", "/images/payment/orange-money.png",
-            "FREE_MONEY", "/images/payment/free-money.png"
+            "WAVE", "/images/payment/wave-mark.png",
+            "ORANGE_MONEY", "/images/payment/orange-money-mark.png",
+            "FREE_MONEY", "/images/payment/free-money-wordmark.png"
+    );
+    private static final Map<String, String> PAYMENT_ILLUSTRATION_PATHS = Map.of(
+            "ESPECE", "/images/payment/especes.png",
+            "CARTE", "/images/payment/carte-bancaire.png",
+            "VIREMENT", "/images/payment/virement.png",
+            "CHEQUE", "/images/payment/cheque.png"
     );
     private static final Map<String, Image> BRAND_LOGO_CACHE = new HashMap<>();
+    private static final Map<String, Image> PAYMENT_ILLUSTRATION_CACHE = new HashMap<>();
 
     private PaymentModeIcons() {
     }
@@ -29,6 +35,11 @@ public final class PaymentModeIcons {
         Node brandLogo = brandLogo(mode);
         if (brandLogo != null) {
             return brandLogo;
+        }
+
+        Node paymentIllustration = paymentIllustration(mode);
+        if (paymentIllustration != null) {
+            return paymentIllustration;
         }
 
         FontIcon icon = new FontIcon(iconFor(mode));
@@ -40,6 +51,50 @@ public final class PaymentModeIcons {
 
         HBox graphic = new HBox(8, icon, label);
         graphic.setAlignment(Pos.CENTER_LEFT);
+        return graphic;
+    }
+
+    private static Node paymentIllustration(String mode) {
+        String path = mode == null ? null : PAYMENT_ILLUSTRATION_PATHS.get(mode);
+        if (path == null) {
+            return null;
+        }
+
+        Image image = PAYMENT_ILLUSTRATION_CACHE.get(mode);
+        if (image == null && !PAYMENT_ILLUSTRATION_CACHE.containsKey(mode)) {
+            URL resource = PaymentModeIcons.class.getResource(path);
+            if (resource == null) {
+                System.err.println("Icône de paiement introuvable : " + path);
+                PAYMENT_ILLUSTRATION_CACHE.put(mode, null);
+                return null;
+            }
+
+            image = new Image(resource.toExternalForm());
+            if (image.isError()) {
+                System.err.println("Impossible de charger l’icône de paiement : " + path);
+                PAYMENT_ILLUSTRATION_CACHE.put(mode, null);
+                return null;
+            }
+            PAYMENT_ILLUSTRATION_CACHE.put(mode, image);
+        }
+
+        if (image == null) {
+            return null;
+        }
+
+        ImageView imageView = new ImageView(image);
+        imageView.setFitWidth(24);
+        imageView.setFitHeight(24);
+        imageView.setPreserveRatio(true);
+        imageView.setSmooth(true);
+        imageView.setAccessibleText(labelFor(mode));
+
+        Label label = new Label(labelFor(mode));
+        label.setStyle("-fx-text-fill: #34495e; -fx-font-weight: bold; -fx-font-size: 12px;");
+
+        HBox graphic = new HBox(6, imageView, label);
+        graphic.setAlignment(Pos.CENTER_LEFT);
+        graphic.setAccessibleText(labelFor(mode));
         return graphic;
     }
 
@@ -72,26 +127,25 @@ public final class PaymentModeIcons {
         }
 
         ImageView imageView = new ImageView(image);
-        boolean showBrandName = "ORANGE_MONEY".equals(mode) || "FREE_MONEY".equals(mode);
-        imageView.setFitWidth(showBrandName ? 30 : 76);
-        imageView.setFitHeight(showBrandName ? 28 : 26);
+        boolean showBrandName = "WAVE".equals(mode) || "ORANGE_MONEY".equals(mode);
+        boolean freeMoneyWordmark = "FREE_MONEY".equals(mode);
+        imageView.setFitWidth(freeMoneyWordmark ? 58 : showBrandName ? 30 : 28);
+        imageView.setFitHeight(28);
         imageView.setPreserveRatio(true);
         imageView.setSmooth(true);
         imageView.setAccessibleText(labelFor(mode));
 
         if (showBrandName) {
             Label brandName = new Label(labelFor(mode));
-            brandName.setStyle("-fx-text-fill: #34495e; -fx-font-weight: bold;");
-            HBox graphic = new HBox(8, imageView, brandName);
+            brandName.setStyle("-fx-text-fill: #34495e; -fx-font-weight: bold; -fx-font-size: 12px;");
+            HBox graphic = new HBox(6, imageView, brandName);
             graphic.setAlignment(Pos.CENTER_LEFT);
             graphic.setAccessibleText(labelFor(mode));
             return graphic;
         }
 
-        StackPane container = new StackPane(imageView);
-        container.setAlignment(Pos.CENTER_LEFT);
-        container.setAccessibleText(labelFor(mode));
-        return container;
+        imageView.setAccessibleText(labelFor(mode));
+        return imageView;
     }
 
     public static FontAwesomeSolid iconFor(String mode) {

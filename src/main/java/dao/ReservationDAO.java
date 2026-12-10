@@ -555,6 +555,44 @@ public class ReservationDAO {
         return false;
     }
 
+    /** Charge les périodes qui bloquent les véhicules à partir d'une date donnée. */
+    public List<Reservation> getReservationsBloquantes(List<Integer> vehiculeIds, LocalDateTime aPartirDe) {
+        List<Reservation> reservations = new ArrayList<>();
+        if (vehiculeIds == null || vehiculeIds.isEmpty() || aPartirDe == null) {
+            return reservations;
+        }
+
+        String placeholders = String.join(",", java.util.Collections.nCopies(vehiculeIds.size(), "?"));
+        String sql = "SELECT idReservation, idVehicule, dateDebut, dateFin, statut FROM reservation "
+                + "WHERE idVehicule IN (" + placeholders + ") "
+                + "AND statut NOT IN ('REFUSEE', 'ANNULEE') AND dateFin >= ? "
+                + "ORDER BY idVehicule, dateDebut, dateFin";
+
+        try (Connection conn = DatabaseConnection.getInstance().getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            int index = 1;
+            for (Integer vehiculeId : vehiculeIds) {
+                stmt.setInt(index++, vehiculeId);
+            }
+            stmt.setTimestamp(index, Timestamp.valueOf(aPartirDe));
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    Reservation reservation = new Reservation();
+                    reservation.setIdReservation(rs.getInt("idReservation"));
+                    reservation.setIdVehicule(rs.getInt("idVehicule"));
+                    reservation.setDateDebut(rs.getTimestamp("dateDebut").toLocalDateTime());
+                    reservation.setDateFin(rs.getTimestamp("dateFin").toLocalDateTime());
+                    reservation.setStatut(rs.getString("statut"));
+                    reservations.add(reservation);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Impossible de vérifier les disponibilités des véhicules.", e);
+        }
+        return reservations;
+    }
+
     public boolean isVehiculeAvailableExcept(int vehiculeId, LocalDateTime dateDebut, LocalDateTime dateFin, int excludeReservationId) {
         String sql = "SELECT COUNT(*) FROM reservation WHERE idVehicule = ? AND idReservation != ? " +
                 "AND statut NOT IN ('REFUSEE', 'ANNULEE') " +
