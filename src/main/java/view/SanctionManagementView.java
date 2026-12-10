@@ -5,6 +5,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.util.StringConverter;
+import model.Client;
 import model.Sanction;
 import utils.FormModalDialog;
 import utils.FormatUtil;
@@ -12,7 +14,10 @@ import utils.UiIcons;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 public class SanctionManagementView {
 
@@ -38,7 +43,10 @@ public class SanctionManagementView {
     private TableColumn<Sanction, Void> colActions;
 
     // Composants du formulaire
-    private TextField clientSearchField;
+    private ComboBox<Client> clientComboBox;
+    private List<Client> availableClients = new ArrayList<>();
+    private boolean updatingClientChoices;
+    private String referenceDataError;
     private ComboBox<String> typeComboBox;
     private TextField montantField;
     private TextArea descriptionArea;
@@ -377,16 +385,51 @@ public class SanctionManagementView {
 
         int row = 0;
 
-        // Client
+        // Recherche client par nom, e-mail, téléphone ou identifiant.
         Label clientLabel = new Label("Client *");
         clientLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
-        clientSearchField = new TextField();
-        clientSearchField.setPromptText("ID du client");
-        clientSearchField.setPrefWidth(150);
-        clientSearchField.getStyleClass().add("input-field");
+        clientComboBox = new ComboBox<>();
+        clientComboBox.setEditable(true);
+        clientComboBox.setPromptText("Rechercher un client (nom, e-mail ou ID)...");
+        clientComboBox.setPrefWidth(430);
+        clientComboBox.setMaxWidth(Double.MAX_VALUE);
+        clientComboBox.getStyleClass().add("input-field");
+        clientComboBox.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Client client) {
+                return client == null ? "" : formatClientChoice(client);
+            }
 
+            @Override
+            public Client fromString(String value) {
+                return findClientByDisplay(value);
+            }
+        });
+        clientComboBox.setCellFactory(list -> new ListCell<>() {
+            @Override
+            protected void updateItem(Client client, boolean empty) {
+                super.updateItem(client, empty);
+                setText(empty || client == null ? null : formatClientChoice(client));
+            }
+        });
+        clientComboBox.getEditor().textProperty().addListener((obs, oldText, newText) -> {
+            if (updatingClientChoices) return;
+            Client selected = clientComboBox.getValue();
+            if (selected != null && !formatClientChoice(selected).equals(newText)) {
+                updatingClientChoices = true;
+                clientComboBox.setValue(null);
+                updatingClientChoices = false;
+            }
+            filterClientChoices(newText);
+        });
+        clientComboBox.valueProperty().addListener((obs, oldClient, newClient) -> {
+            if (updatingClientChoices || newClient == null) return;
+            updatingClientChoices = true;
+            clientComboBox.getEditor().setText(formatClientChoice(newClient));
+            updatingClientChoices = false;
+        });
         formGrid.add(clientLabel, 0, row);
-        formGrid.add(clientSearchField, 1, row);
+        formGrid.add(clientComboBox, 1, row);
 
         // Type
         row++;
@@ -451,6 +494,7 @@ public class SanctionManagementView {
         buttonBox.setAlignment(Pos.CENTER_RIGHT);
 
         saveButton = new Button("Enregistrer");
+        saveButton.setDisable(true);
         UiIcons.apply(saveButton, FontAwesomeSolid.SAVE, "#ffffff", 14);
         saveButton.getStyleClass().add("action-button");
         saveButton.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; " +
@@ -497,7 +541,8 @@ public class SanctionManagementView {
         formTitleLabel.setText("Modifier la sanction #" + sanction.getIdSanction());
         UiIcons.apply(formTitleLabel, FontAwesomeSolid.EDIT, "#2878a5", 16);
 
-        clientSearchField.setText(String.valueOf(sanction.getIdClient()));
+        Client sanctionClient = findClientById(sanction.getIdClient());
+        if (sanctionClient != null) selectClient(sanctionClient);
         typeComboBox.setValue(sanction.getType());
         montantField.setText(String.valueOf((long) sanction.getMontant()));
         descriptionArea.setText(sanction.getDescription());
@@ -517,6 +562,10 @@ public class SanctionManagementView {
             formDialog.setOnHidden(event -> resetForm());
         }
         formDialog.setTitle(formTitleLabel.getText());
+        if (referenceDataError != null) {
+            errorLabel.setText(referenceDataError);
+            errorLabel.setVisible(true);
+        }
         if (!formDialog.isShowing()) {
             formDialog.show();
         }
@@ -537,7 +586,11 @@ public class SanctionManagementView {
     }
 
     private void clearForm() {
-        clientSearchField.clear();
+        updatingClientChoices = true;
+        clientComboBox.setValue(null);
+        clientComboBox.getEditor().clear();
+        clientComboBox.getItems().setAll(availableClients);
+        updatingClientChoices = false;
         typeComboBox.setValue(null);
         montantField.clear();
         descriptionArea.clear();
@@ -559,6 +612,72 @@ public class SanctionManagementView {
     public void clearError() {
         errorLabel.setText("");
         errorLabel.setVisible(false);
+    }
+
+    public void setReferenceData(List<Client> clients) {
+        referenceDataError = null;
+        availableClients = clients == null ? new ArrayList<>() : new ArrayList<>(clients);
+        saveButton.setDisable(false);
+        updatingClientChoices = true;
+        clientComboBox.getItems().setAll(availableClients);
+        updatingClientChoices = false;
+        if (selectedSanction != null) {
+            Client sanctionClient = findClientById(selectedSanction.getIdClient());
+            if (sanctionClient != null) selectClient(sanctionClient);
+        }
+    }
+
+    public void setReferenceDataError(String message) {
+        referenceDataError = message == null || message.isBlank()
+                ? "Impossible de charger les clients." : message;
+        if (formDialog != null && formDialog.isShowing()) {
+            errorLabel.setText(referenceDataError);
+            errorLabel.setVisible(true);
+        }
+    }
+
+    private void filterClientChoices(String query) {
+        String needle = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        List<Client> matches = availableClients.stream()
+                .filter(client -> needle.isEmpty()
+                        || formatClientChoice(client).toLowerCase(Locale.ROOT).contains(needle)
+                        || String.valueOf(client.getIdClient()).contains(needle))
+                .collect(Collectors.toList());
+        updatingClientChoices = true;
+        clientComboBox.getItems().setAll(matches);
+        clientComboBox.getEditor().setText(query == null ? "" : query);
+        updatingClientChoices = false;
+        if (!needle.isEmpty() && !matches.isEmpty() && !clientComboBox.isShowing()) {
+            clientComboBox.show();
+        }
+    }
+
+    private void selectClient(Client client) {
+        if (client == null) return;
+        updatingClientChoices = true;
+        clientComboBox.getItems().setAll(availableClients);
+        clientComboBox.setValue(client);
+        clientComboBox.getEditor().setText(formatClientChoice(client));
+        updatingClientChoices = false;
+    }
+
+    private Client findClientByDisplay(String display) {
+        if (display == null) return null;
+        return availableClients.stream()
+                .filter(client -> formatClientChoice(client).equals(display))
+                .findFirst().orElse(null);
+    }
+
+    private Client findClientById(int clientId) {
+        return availableClients.stream()
+                .filter(client -> client.getIdClient() == clientId)
+                .findFirst().orElse(null);
+    }
+
+    private static String formatClientChoice(Client client) {
+        String name = client.getFullName() == null ? "Client" : client.getFullName().trim();
+        String email = client.getEmail() == null || client.getEmail().isBlank() ? "sans e-mail" : client.getEmail();
+        return name + " — " + email + " — ID " + client.getIdClient();
     }
 
     public void refreshTable(List<Sanction> sanctions) {
@@ -594,7 +713,7 @@ public class SanctionManagementView {
     public ComboBox<String> getStatutFilterComboBox() { return statutFilterComboBox; }
     public TableView<Sanction> getSanctionTable() { return sanctionTable; }
     public Sanction getSelectedSanction() { return selectedSanction; }
-    public TextField getClientSearchField() { return clientSearchField; }
+    public Client getSelectedClient() { return clientComboBox.getValue(); }
     public ComboBox<String> getTypeComboBox() { return typeComboBox; }
     public TextField getMontantField() { return montantField; }
     public TextArea getDescriptionArea() { return descriptionArea; }

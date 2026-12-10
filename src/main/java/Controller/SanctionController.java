@@ -2,7 +2,6 @@ package Controller;
 
 
 import dao.ClientDao;
-import dao.ContratDAO;
 import dao.SanctionDAO;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
@@ -19,13 +18,11 @@ public class SanctionController {
     private SanctionManagementView view;
     private SanctionDAO sanctionDAO;
     private ClientDao clientDAO;
-    private ContratDAO contratDAO;
 
     public SanctionController(SanctionManagementView view) {
         this.view = view;
         this.sanctionDAO = new SanctionDAO();
         this.clientDAO = new ClientDao();
-        this.contratDAO = new ContratDAO();
 
         // Configurer les callbacks
         view.setCallback(new SanctionManagementView.SanctionCallback() {
@@ -57,6 +54,7 @@ public class SanctionController {
 
         initEventHandlers();
         loadSanctions();
+        loadFormReferenceData();
     }
 
     private void initEventHandlers() {
@@ -88,6 +86,15 @@ public class SanctionController {
             view.refreshTable(sanctions);
             updateStats(sanctions);
         }, "Aucune sanction à afficher.");
+    }
+
+    private void loadFormReferenceData() {
+        AsyncDataLoader.load(clientDAO::getAll, clients -> {
+            view.setReferenceData(clients);
+        }, exception -> {
+            exception.printStackTrace();
+            view.setReferenceDataError("Impossible de charger les clients. Actualisez la page et réessayez.");
+        });
     }
 
     private void searchSanctions() {
@@ -133,28 +140,23 @@ public class SanctionController {
     }
 
     private Sanction getSanctionFromForm() {
-        String clientStr = view.getClientSearchField().getText().trim();
+        Client selectedClient = view.getSelectedClient();
         String type = view.getTypeComboBox().getValue();
         String montantStr = view.getMontantField().getText().trim();
         String description = view.getDescriptionArea().getText().trim();
         String statut = view.getStatutComboBox().getValue();
 
         // Validation
-        if (clientStr.isEmpty() || type == null || montantStr.isEmpty() || description.isEmpty() || statut == null) {
-            view.showError("Tous les champs sont obligatoires !");
+        if (selectedClient == null || type == null || montantStr.isEmpty() || description.isEmpty() || statut == null) {
+            view.showError(selectedClient == null
+                    ? "Sélectionnez un client dans les résultats de recherche."
+                    : "Tous les champs obligatoires doivent être renseignés.");
             return null;
         }
 
-        int idClient;
-        try {
-            idClient = Integer.parseInt(clientStr);
-            Client client = clientDAO.getById(idClient);
-            if (client == null) {
-                view.showError("Client ID " + idClient + " non trouvé !");
-                return null;
-            }
-        } catch (NumberFormatException e) {
-            view.showError("L'ID du client doit être un nombre valide !");
+        Client client = clientDAO.getById(selectedClient.getIdClient());
+        if (client == null) {
+            view.showError("Le client sélectionné n'existe plus. Actualisez la page et réessayez.");
             return null;
         }
 
@@ -172,7 +174,14 @@ public class SanctionController {
 
         view.clearError();
 
-        return new Sanction(idClient, null, type, montant, description, statut);
+        Sanction existing = view.getSelectedSanction();
+        Integer idContrat = existing == null ? null : existing.getIdContrat();
+        Sanction sanction = new Sanction(client.getIdClient(), idContrat, type, montant, description, statut);
+        if (existing != null) {
+            // Le formulaire n'édite pas les liens comptables : les préserver lors d'une modification.
+            sanction.setIdFacture(existing.getIdFacture());
+        }
+        return sanction;
     }
 
     private void saveSanction(Sanction sanction) {
@@ -287,4 +296,5 @@ public class SanctionController {
         alert.setContentText(message);
         alert.showAndWait();
     }
+
 }
