@@ -127,6 +127,20 @@ public final class UiIcons {
     private static Node status(String text, FontAwesomeSolid glyph, String color) {
         HBox graphic = new HBox(6, icon(glyph, color, 14), new Label(text));
         graphic.setAlignment(Pos.CENTER_LEFT);
+        Label label = (Label) graphic.getChildren().get(1);
+        label.setStyle("-fx-text-fill: " + statusTextColor(color) + "; -fx-font-weight: 600;");
         return graphic;
+    }
+
+    private static String statusTextColor(String iconColor) {
+        return switch (iconColor) {
+            case "#d97706" -> "#92400e";
+            case "#dc2626" -> "#b91c1c";
+            case "#16a34a" -> "#166534";
+            case "#2563eb" -> "#1d4ed8";
+            case "#7c3aed" -> "#6b21a8";
+            case "#64748b" -> "#475569";
+            default -> iconColor;
+        };
     }
 }

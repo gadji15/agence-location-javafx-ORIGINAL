@@ -14,6 +14,7 @@ public class ReservationDAO {
         VALIDEE,
         DEJA_TRAITEE,
         VEHICULE_INACTIF,
+        VEHICULE_NON_RESERVABLE,
         VEHICULE_INDISPONIBLE,
         ECHEC
     }
@@ -58,6 +59,89 @@ public class ReservationDAO {
             e.printStackTrace();
         }
         return false;
+    }
+
+    /** Crée une demande client après avoir revérifié l'état et le créneau sous verrou. */
+    public ValidationResult creerEnAttenteSiDisponible(Reservation reservation) {
+        if (reservation == null || reservation.getDateDebut() == null || reservation.getDateFin() == null
+                || !reservation.getDateFin().isAfter(reservation.getDateDebut())) {
+            return ValidationResult.ECHEC;
+        }
+
+        String vehicleSql = "SELECT actif, statut FROM vehicule WHERE idVehicule = ? FOR UPDATE";
+        String overlapSql = "SELECT 1 FROM reservation WHERE idVehicule = ? "
+                + "AND statut NOT IN ('REFUSEE', 'ANNULEE') AND dateDebut <= ? AND dateFin >= ? LIMIT 1";
+        String insertSql = "INSERT INTO reservation (idClient, idVehicule, dateDebut, dateFin, "
+                + "statut, lieuPriseEnCharge, lieuRetour) VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection conn = DatabaseConnection.getInstance().getConnection()) {
+            boolean previousAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement stmt = conn.prepareStatement(vehicleSql)) {
+                    stmt.setInt(1, reservation.getIdVehicule());
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next() || !rs.getBoolean("actif")) {
+                            conn.rollback();
+                            return ValidationResult.VEHICULE_INACTIF;
+                        }
+                        String statut = rs.getString("statut");
+                        if (!"DISPONIBLE".equals(statut) && !"RESERVE".equals(statut)
+                                && !"LOUE".equals(statut)) {
+                            conn.rollback();
+                            return ValidationResult.VEHICULE_NON_RESERVABLE;
+                        }
+                    }
+                }
+
+                try (PreparedStatement stmt = conn.prepareStatement(overlapSql)) {
+                    stmt.setInt(1, reservation.getIdVehicule());
+                    stmt.setTimestamp(2, Timestamp.valueOf(reservation.getDateFin()));
+                    stmt.setTimestamp(3, Timestamp.valueOf(reservation.getDateDebut()));
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (rs.next()) {
+                            conn.rollback();
+                            return ValidationResult.VEHICULE_INDISPONIBLE;
+                        }
+                    }
+                }
+
+                try (PreparedStatement stmt = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
+                    stmt.setInt(1, reservation.getIdClient());
+                    stmt.setInt(2, reservation.getIdVehicule());
+                    stmt.setTimestamp(3, Timestamp.valueOf(reservation.getDateDebut()));
+                    stmt.setTimestamp(4, Timestamp.valueOf(reservation.getDateFin()));
+                    stmt.setString(5, Reservation.STATUT_EN_ATTENTE);
+                    stmt.setString(6, reservation.getLieuPriseEnCharge());
+                    stmt.setString(7, reservation.getLieuRetour());
+                    if (stmt.executeUpdate() != 1) {
+                        throw new SQLException("La demande de réservation n'a pas été créée.");
+                    }
+                    try (ResultSet keys = stmt.getGeneratedKeys()) {
+                        if (!keys.next()) {
+                            throw new SQLException("L'identifiant de la réservation n'a pas été généré.");
+                        }
+                        reservation.setIdReservation(keys.getInt(1));
+                    }
+                }
+
+                conn.commit();
+                reservation.setStatut(Reservation.STATUT_EN_ATTENTE);
+                return ValidationResult.VALIDEE;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            } finally {
+                conn.setAutoCommit(previousAutoCommit);
+            }
+        } catch (SQLException | RuntimeException e) {
+            e.printStackTrace();
+            return ValidationResult.ECHEC;
+        }
     }
 
     public Reservation getById(int id) {
@@ -232,7 +316,7 @@ public class ReservationDAO {
     public ValidationResult validerAvecContrat(int reservationId) {
         String reservationSql = "SELECT idVehicule, dateDebut, dateFin, statut FROM reservation "
                 + "WHERE idReservation = ? FOR UPDATE";
-        String vehicleSql = "SELECT prixJournalier, actif FROM vehicule WHERE idVehicule = ? FOR UPDATE";
+        String vehicleSql = "SELECT prixJournalier, actif, statut FROM vehicule WHERE idVehicule = ? FOR UPDATE";
         String overlapSql = "SELECT 1 FROM reservation WHERE idVehicule = ? AND idReservation <> ? "
                 + "AND statut NOT IN ('REFUSEE', 'ANNULEE') AND dateDebut <= ? AND dateFin >= ? LIMIT 1";
         String updateReservationSql = "UPDATE reservation SET statut = ? "
@@ -270,6 +354,12 @@ public class ReservationDAO {
                         if (!rs.next() || !rs.getBoolean("actif")) {
                             conn.rollback();
                             return ValidationResult.VEHICULE_INACTIF;
+                        }
+                        String statut = rs.getString("statut");
+                        if (!"DISPONIBLE".equals(statut) && !"RESERVE".equals(statut)
+                                && !"LOUE".equals(statut)) {
+                            conn.rollback();
+                            return ValidationResult.VEHICULE_NON_RESERVABLE;
                         }
                         prixJournalier = rs.getDouble("prixJournalier");
                     }
@@ -353,7 +443,7 @@ public class ReservationDAO {
             return ValidationResult.ECHEC;
         }
 
-        String vehicleSql = "SELECT prixJournalier, actif FROM vehicule WHERE idVehicule = ? FOR UPDATE";
+        String vehicleSql = "SELECT prixJournalier, actif, statut FROM vehicule WHERE idVehicule = ? FOR UPDATE";
         String overlapSql = "SELECT 1 FROM reservation WHERE idVehicule = ? "
                 + "AND statut NOT IN ('REFUSEE', 'ANNULEE') AND dateDebut <= ? AND dateFin >= ? LIMIT 1";
         String insertReservationSql = "INSERT INTO reservation (idClient, idVehicule, dateDebut, dateFin, "
@@ -375,6 +465,12 @@ public class ReservationDAO {
                         if (!rs.next() || !rs.getBoolean("actif")) {
                             conn.rollback();
                             return ValidationResult.VEHICULE_INACTIF;
+                        }
+                        String statut = rs.getString("statut");
+                        if (!"DISPONIBLE".equals(statut) && !"RESERVE".equals(statut)
+                                && !"LOUE".equals(statut)) {
+                            conn.rollback();
+                            return ValidationResult.VEHICULE_NON_RESERVABLE;
                         }
                         prixJournalier = rs.getDouble("prixJournalier");
                     }

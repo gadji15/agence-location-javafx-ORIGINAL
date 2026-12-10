@@ -15,7 +15,9 @@ import utils.SessionManager;
 import view.ClientReservationView;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,6 +28,9 @@ public class ClientReservationController {
     private VehiculeDAO vehiculeDAO;
     private ParkingDAO parkingDAO;  // ← AJOUTÉ
     private int clientId;
+    private long availabilityRequestVersion;
+    private LocalDateTime suggestedStart;
+    private LocalDateTime suggestedEnd;
 
     public ClientReservationController(ClientReservationView view) {
         this.view = view;
@@ -48,6 +53,10 @@ public class ClientReservationController {
         view.getRefreshButton().setOnAction(e -> loadReservations());
         view.getStatutFilterComboBox().setOnAction(e -> filterByStatut());
         view.getSubmitReservationButton().setOnAction(e -> creerReservation());
+        view.getVehiculeComboBox().valueProperty().addListener((obs, oldValue, newValue) -> refreshVehicleAvailability());
+        view.getDateDebutPicker().valueProperty().addListener((obs, oldValue, newValue) -> refreshVehicleAvailability());
+        view.getDateFinPicker().valueProperty().addListener((obs, oldValue, newValue) -> refreshVehicleAvailability());
+        view.getApplySuggestedDatesButton().setOnAction(e -> applySuggestedDates());
 
         view.setCallback(new ClientReservationView.ReservationCallback() {
             @Override
@@ -120,17 +129,18 @@ public class ClientReservationController {
     }
 
     private void loadVehicules() {
-        List<Vehicule> vehicules = vehiculeDAO.getAvailableVehicules();
+        List<Vehicule> vehicules = vehiculeDAO.getVehiculesActifs();
         view.loadVehicules(vehicules);
         System.out.println("🚗 " + vehicules.size() + " véhicules disponibles chargés");
     }
 
     private void loadInitialVehicules() {
         view.getVehiculeComboBox().setPromptText("Chargement des véhicules…");
-        AsyncDataLoader.load(() -> vehiculeDAO.getAvailableVehicules(), vehicules -> {
+        AsyncDataLoader.load(vehiculeDAO::getVehiculesActifs, vehicules -> {
             view.loadVehicules(vehicules);
             view.getVehiculeComboBox().setPromptText("Sélectionner un véhicule...");
-            System.out.println("🚗 " + vehicules.size() + " véhicules disponibles chargés");
+            System.out.println("🚗 " + vehicules.size() + " véhicules réservables chargés");
+            refreshVehicleAvailability();
         }, exception -> view.getVehiculeComboBox().setPromptText("Erreur de chargement. Réessayez."));
     }
 
@@ -205,11 +215,6 @@ public class ClientReservationController {
 
         view.clearFormError();
 
-        if (!reservationDAO.isVehiculeAvailable(selectedVehicule.getIdVehicule(), dateDebut, dateFin)) {
-            view.showFormError("Ce véhicule n'est pas disponible pour cette période !");
-            return;
-        }
-
         // ===== UTILISATION DES NOMS DES PARKINGS =====
         String lieuPriseEnCharge = parkingPrise.getNom();
         String lieuRetour = parkingRetour.getNom();
@@ -224,7 +229,8 @@ public class ClientReservationController {
                 lieuRetour
         );
 
-        if (reservationDAO.create(reservation)) {
+        ReservationDAO.ValidationResult creation = reservationDAO.creerEnAttenteSiDisponible(reservation);
+        if (creation == ReservationDAO.ValidationResult.VALIDEE) {
             NotificationManager.notifyReservationCreated(reservation.getIdReservation());
 
             String clientName = SessionManager.getInstance().getCurrentUserFullName();
@@ -236,9 +242,118 @@ public class ClientReservationController {
             view.closeReservationDialog();
             loadReservations();
             loadVehicules();
+        } else if (creation == ReservationDAO.ValidationResult.VEHICULE_INDISPONIBLE) {
+            view.showFormError("Ce véhicule vient d'être réservé sur cette période. Choisissez un autre créneau.");
+            refreshVehicleAvailability();
+        } else if (creation == ReservationDAO.ValidationResult.VEHICULE_NON_RESERVABLE) {
+            view.showFormError("Ce véhicule est en maintenance ou à nettoyer; il ne peut pas être réservé.");
+        } else if (creation == ReservationDAO.ValidationResult.VEHICULE_INACTIF) {
+            view.showFormError("Ce véhicule n'est plus actif. Actualisez la liste et réessayez.");
+            loadVehicules();
         } else {
-            view.showFormError("Erreur lors de la création de la réservation.");
+            view.showFormError("Erreur lors de la création de la réservation. Vérifiez les données puis réessayez.");
         }
+    }
+
+    private void refreshVehicleAvailability() {
+        long requestVersion = ++availabilityRequestVersion;
+        suggestedStart = null;
+        suggestedEnd = null;
+
+        Vehicule vehicule = view.getVehiculeComboBox().getValue();
+        LocalDate debut = view.getDateDebutPicker().getValue();
+        LocalDate fin = view.getDateFinPicker().getValue();
+        if (vehicule == null || debut == null || fin == null) {
+            view.setAvailabilityMessage("Choisissez un véhicule et des dates pour vérifier la disponibilité.", false, false);
+            view.setSubmitDisabled(true);
+            return;
+        }
+        if (!fin.isAfter(debut)) {
+            view.setAvailabilityMessage("La date de fin doit être postérieure à la date de début.", false, false);
+            view.setSubmitDisabled(true);
+            return;
+        }
+
+        LocalDateTime start = debut.atTime(10, 0);
+        LocalDateTime end = fin.atTime(10, 0);
+        int vehicleId = vehicule.getIdVehicule();
+        view.setAvailabilityMessage("Vérification des disponibilités pour ces dates…", false, false);
+        view.setSubmitDisabled(true);
+
+        AsyncDataLoader.load(
+                () -> reservationDAO.getReservationsBloquantes(List.of(vehicleId), start),
+                reservations -> {
+                    if (requestVersion != availabilityRequestVersion
+                            || !isCurrentAvailabilityRequest(vehicleId, start, end)) {
+                        return;
+                    }
+                    List<Reservation> conflicts = reservations.stream()
+                            .filter(r -> !r.getDateDebut().isAfter(end) && !r.getDateFin().isBefore(start))
+                            .toList();
+                    if (conflicts.isEmpty()) {
+                        view.setAvailabilityMessage("Véhicule disponible pour la période choisie.", true, false);
+                        view.setSubmitDisabled(false);
+                        return;
+                    }
+
+                    LocalDateTime[] next = findNextCompatiblePeriod(start, end, reservations);
+                    if (next != null) {
+                        suggestedStart = next[0];
+                        suggestedEnd = next[1];
+                        view.setAvailabilityMessage("Indisponible pour ces dates · prochain créneau compatible : "
+                                + formatDate(next[0]) + "–" + formatDate(next[1]), false, true);
+                    } else {
+                        view.setAvailabilityMessage("Véhicule indisponible pour cette période.", false, false);
+                    }
+                    view.setSubmitDisabled(true);
+                },
+                exception -> {
+                    if (requestVersion != availabilityRequestVersion) return;
+                    view.setAvailabilityMessage("Vérification impossible. Réessayez avant de confirmer.", false, false);
+                    view.setSubmitDisabled(true);
+                }
+        );
+    }
+
+    private boolean isCurrentAvailabilityRequest(int vehicleId, LocalDateTime start, LocalDateTime end) {
+        Vehicule selected = view.getVehiculeComboBox().getValue();
+        return selected != null && selected.getIdVehicule() == vehicleId
+                && view.getDateDebutPicker().getValue() != null
+                && view.getDateFinPicker().getValue() != null
+                && view.getDateDebutPicker().getValue().atTime(10, 0).equals(start)
+                && view.getDateFinPicker().getValue().atTime(10, 0).equals(end);
+    }
+
+    private LocalDateTime[] findNextCompatiblePeriod(LocalDateTime requestedStart, LocalDateTime requestedEnd,
+                                                       List<Reservation> periods) {
+        try {
+            long durationDays = ChronoUnit.DAYS.between(requestedStart.toLocalDate(), requestedEnd.toLocalDate()) + 1;
+            LocalDateTime candidateStart = requestedStart;
+            for (Reservation period : periods) {
+                if (period.getDateFin().isBefore(candidateStart)) continue;
+                LocalDateTime candidateEnd = candidateStart.plusDays(durationDays - 1);
+                if (period.getDateDebut().isAfter(candidateEnd)) break;
+                if (!period.getDateDebut().isAfter(candidateEnd) && !period.getDateFin().isBefore(candidateStart)) {
+                    candidateStart = period.getDateFin().toLocalDate().plusDays(1).atTime(10, 0);
+                }
+            }
+            LocalDateTime candidateEnd = candidateStart.plusDays(durationDays - 1);
+            return new LocalDateTime[]{candidateStart, candidateEnd};
+        } catch (java.time.DateTimeException | ArithmeticException exception) {
+            return null;
+        }
+    }
+
+    private String formatDate(LocalDateTime date) {
+        return date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+    }
+
+    private void applySuggestedDates() {
+        if (suggestedStart == null || suggestedEnd == null) return;
+        view.getDateDebutPicker().setValue(suggestedStart.toLocalDate());
+        view.getDateFinPicker().setValue(suggestedEnd.toLocalDate());
+        view.clearFormError();
+        refreshVehicleAvailability();
     }
 
     // ===== VÉRIFIER SI LA RÉSERVATION PEUT ÊTRE ANNULÉE =====

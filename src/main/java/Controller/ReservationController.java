@@ -219,6 +219,7 @@ public class ReservationController {
                                 client.getPrenom() + " " + client.getNom() + ". Le contrat a été créé.");
             }
             case VEHICULE_INACTIF -> view.showFormError("Ce véhicule a été désactivé. La réservation n'a pas été créée.");
+            case VEHICULE_NON_RESERVABLE -> view.showFormError("Ce véhicule est en maintenance ou à nettoyer; la réservation n'a pas été créée.");
             case VEHICULE_INDISPONIBLE -> {
                 view.showFormError("Ce véhicule vient d'être réservé sur cette période. Vérifiez sa disponibilité.");
                 view.refreshVehicleAvailability();
@@ -245,6 +246,9 @@ public class ReservationController {
         } else if (creation == ReservationDAO.ValidationResult.VEHICULE_INACTIF) {
             NotificationManager.showError("Véhicule indisponible",
                     "Ce véhicule est désactivé. La réservation n'a pas été créée.");
+        } else if (creation == ReservationDAO.ValidationResult.VEHICULE_NON_RESERVABLE) {
+            NotificationManager.showError("Véhicule non réservable",
+                    "Ce véhicule est en maintenance ou à nettoyer.");
         } else {
             NotificationManager.showError("Échec de création",
                     "La réservation n'a pas été créée. Vérifiez les données puis réessayez.");
@@ -318,6 +322,8 @@ public class ReservationController {
                         "Cette réservation n'est plus en attente. Actualisez la liste.");
                 case VEHICULE_INACTIF -> NotificationManager.showError("Véhicule indisponible",
                         "Ce véhicule a été désactivé. La réservation n'a pas été validée.");
+                case VEHICULE_NON_RESERVABLE -> NotificationManager.showError("Véhicule non réservable",
+                        "Le véhicule est en maintenance ou à nettoyer. La réservation n'a pas été validée.");
                 case VEHICULE_INDISPONIBLE -> NotificationManager.showError("Période indisponible",
                         "Une autre réservation recouvre cette période. La réservation n'a pas été validée.");
                 case ECHEC -> NotificationManager.showError("Échec de validation",

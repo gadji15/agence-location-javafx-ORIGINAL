@@ -5,6 +5,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
 import javafx.scene.text.Text;
+import javafx.util.Callback;
 
 import java.util.Locale;
 
@@ -30,55 +31,59 @@ public final class TableViewSupport {
                     : Math.min(preferredWidth, DEFAULT_MIN_COLUMN_WIDTH);
             column.setMinWidth(Math.max(32, minimumWidth));
 
-            if (column.getCellFactory() == null) {
-                configureTextCell((TableColumn) column);
+            if (!heading.contains("action")) {
+                configureOverflowTooltips((TableColumn) column);
             }
         }
     }
 
-    private static <S, T> void configureTextCell(TableColumn<S, T> column) {
-        column.setCellFactory(ignored -> new TableCell<>() {
-            private final Tooltip fullValueTooltip = new Tooltip();
-            private String fullValue;
-
-            {
-                widthProperty().addListener((obs, oldWidth, newWidth) -> updateOverflowTooltip());
-                fontProperty().addListener((obs, oldFont, newFont) -> updateOverflowTooltip());
-                paddingProperty().addListener((obs, oldPadding, newPadding) -> updateOverflowTooltip());
-            }
-
-            @Override
-            protected void updateItem(T item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    fullValue = null;
-                    setText(null);
-                    setTooltip(null);
-                    return;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static <S, T> void configureOverflowTooltips(TableColumn<S, T> column) {
+        Callback<TableColumn<S, T>, TableCell<S, T>> originalFactory = column.getCellFactory();
+        if (originalFactory == null) {
+            originalFactory = ignored -> new TableCell<>() {
+                @Override
+                protected void updateItem(T item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setText(empty || item == null ? null : String.valueOf(item));
+                    setGraphic(null);
                 }
+            };
+        }
 
-                fullValue = String.valueOf(item);
-                setText(fullValue);
-                updateOverflowTooltip();
-            }
-
-            private void updateOverflowTooltip() {
-                if (isEmpty() || fullValue == null || getWidth() <= 0) {
-                    setTooltip(null);
-                    return;
-                }
-
-                Text measuredText = new Text(fullValue);
-                measuredText.setFont(getFont());
-                double availableWidth = getWidth() - getPadding().getLeft() - getPadding().getRight();
-                if (measuredText.getLayoutBounds().getWidth() > availableWidth + 1) {
-                    fullValueTooltip.setText(fullValue);
-                    setTooltip(fullValueTooltip);
-                } else {
-                    setTooltip(null);
-                }
-            }
+        Callback<TableColumn<S, T>, TableCell<S, T>> factoryToWrap = originalFactory;
+        column.setCellFactory(tableColumn -> {
+            TableCell<S, T> cell = factoryToWrap.call(tableColumn);
+            Tooltip fullValueTooltip = new Tooltip();
+            cell.itemProperty().addListener((obs, oldValue, newValue) -> updateOverflowTooltip(cell, fullValueTooltip));
+            cell.textProperty().addListener((obs, oldValue, newValue) -> updateOverflowTooltip(cell, fullValueTooltip));
+            cell.graphicProperty().addListener((obs, oldValue, newValue) -> updateOverflowTooltip(cell, fullValueTooltip));
+            cell.widthProperty().addListener((obs, oldValue, newValue) -> updateOverflowTooltip(cell, fullValueTooltip));
+            cell.fontProperty().addListener((obs, oldValue, newValue) -> updateOverflowTooltip(cell, fullValueTooltip));
+            cell.paddingProperty().addListener((obs, oldValue, newValue) -> updateOverflowTooltip(cell, fullValueTooltip));
+            return cell;
         });
+    }
+
+    private static void updateOverflowTooltip(TableCell<?, ?> cell, Tooltip tooltip) {
+        Object value = cell.getItem();
+        if (cell.isEmpty() || value == null || cell.getWidth() <= 0) {
+            if (cell.getTooltip() == tooltip) cell.setTooltip(null);
+            return;
+        }
+
+        // The observable item keeps the complete value even when a custom cell
+        // renders it as an icon plus a label (for example a status).
+        String fullValue = String.valueOf(value);
+        Text measuredText = new Text(fullValue);
+        measuredText.setFont(cell.getFont());
+        double availableWidth = cell.getWidth() - cell.getPadding().getLeft() - cell.getPadding().getRight();
+        if (measuredText.getLayoutBounds().getWidth() > availableWidth + 1) {
+            tooltip.setText(fullValue);
+            cell.setTooltip(tooltip);
+        } else if (cell.getTooltip() == tooltip) {
+            cell.setTooltip(null);
+        }
     }
 
     /** Adds a descriptive tooltip to custom cells that display an icon instead of their text value. */

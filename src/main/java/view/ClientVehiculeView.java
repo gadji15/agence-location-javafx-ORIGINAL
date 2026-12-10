@@ -212,8 +212,10 @@ public class ClientVehiculeView {
                 } else {
                     Vehicule vehicule = getTableView().getItems().get(getIndex());
 
-                    // Seulement afficher le bouton pour les véhicules disponibles
-                    reserverBtn.setVisible("DISPONIBLE".equals(vehicule.getStatut()));
+                    // Réservé/loué décrit l'état actuel : le client peut vérifier un créneau futur.
+                    String statut = vehicule.getStatut();
+                    reserverBtn.setVisible(vehicule.isActif() && ("DISPONIBLE".equals(statut)
+                            || "RESERVE".equals(statut) || "LOUE".equals(statut)));
 
                     reserverBtn.setOnAction(e -> {
                         try {

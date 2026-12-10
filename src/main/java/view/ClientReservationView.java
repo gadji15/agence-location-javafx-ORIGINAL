@@ -46,6 +46,8 @@ public class ClientReservationView {
     private ComboBox<Vehicule> vehiculeComboBox;
     private DatePicker dateDebutPicker;
     private DatePicker dateFinPicker;
+    private Label availabilityMessageLabel;
+    private Button applySuggestedDatesButton;
 
     // ===== CHANGEMENT : ComboBox<Parking> au lieu de TextField =====
     private ComboBox<Parking> lieuPriseEnChargeComboBox;
@@ -200,6 +202,20 @@ public class ClientReservationView {
         formGrid.add(dateFinLabel, 2, row);
         formGrid.add(dateFinPicker, 3, row);
 
+        row++;
+        availabilityMessageLabel = new Label("Choisissez un véhicule et des dates pour vérifier la disponibilité.");
+        availabilityMessageLabel.setWrapText(true);
+        availabilityMessageLabel.setMaxWidth(Double.MAX_VALUE);
+        availabilityMessageLabel.setStyle("-fx-text-fill: #64748b; -fx-font-size: 12; -fx-font-style: italic;");
+        applySuggestedDatesButton = new Button("Appliquer");
+        applySuggestedDatesButton.setVisible(false);
+        applySuggestedDatesButton.setManaged(false);
+        applySuggestedDatesButton.setAccessibleText("Appliquer le prochain créneau disponible");
+        HBox availabilityRow = new HBox(10, availabilityMessageLabel, applySuggestedDatesButton);
+        availabilityRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(availabilityMessageLabel, Priority.ALWAYS);
+        formGrid.add(availabilityRow, 1, row, 3, 1);
+
         // ===== LIEUX : COMBOBOX PARKINGS =====
         row++;
         Label lieuPriseLabel = new Label("Lieu de prise en charge *");
@@ -285,6 +301,7 @@ public class ClientReservationView {
         formErrorLabel.setVisible(false);
         formErrorLabel.setManaged(false);
         formErrorLabel.setText("");
+        setAvailabilityMessage("Choisissez un véhicule et des dates pour vérifier la disponibilité.", false, false);
         updateEstimatedAmount();
     }
 
@@ -567,6 +584,23 @@ public class ClientReservationView {
         formErrorLabel.setVisible(false);
     }
 
+    public void setAvailabilityMessage(String message, boolean available, boolean showApplyDates) {
+        availabilityMessageLabel.setText(message);
+        String color = available ? "#16834a"
+                : message != null && (message.startsWith("Indisponible")
+                || message.startsWith("La date") || message.startsWith("Véhicule indisponible"))
+                ? "#c0392b" : "#64748b";
+        availabilityMessageLabel.setStyle("-fx-text-fill: "
+                + color
+                + "; -fx-font-size: 12; -fx-font-style: italic;");
+        applySuggestedDatesButton.setVisible(showApplyDates);
+        applySuggestedDatesButton.setManaged(showApplyDates);
+    }
+
+    public void setSubmitDisabled(boolean disabled) {
+        submitReservationButton.setDisable(disabled);
+    }
+
     public void loadVehicules(List<Vehicule> vehicules) {
         vehiculeComboBox.getItems().clear();
         if (vehicules != null) {
@@ -605,6 +639,7 @@ public class ClientReservationView {
     public ComboBox<Vehicule> getVehiculeComboBox() { return vehiculeComboBox; }
     public DatePicker getDateDebutPicker() { return dateDebutPicker; }
     public DatePicker getDateFinPicker() { return dateFinPicker; }
+    public Button getApplySuggestedDatesButton() { return applySuggestedDatesButton; }
     public ComboBox<Parking> getLieuPriseEnChargeComboBox() { return lieuPriseEnChargeComboBox; }
     public ComboBox<Parking> getLieuRetourComboBox() { return lieuRetourComboBox; }
     public Button getSubmitReservationButton() { return submitReservationButton; }

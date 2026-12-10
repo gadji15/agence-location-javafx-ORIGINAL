@@ -226,12 +226,25 @@ public class PaiementManagementView {
     public TableView<Paiement> getPaiementTable() { return paiementTable; }
 
     private static class PaymentModeCell extends ListCell<String> {
+        private PaymentModeCell() {
+            setStyle("-fx-text-fill: #34495e; -fx-font-size: 12px; -fx-opacity: 1;");
+        }
+
         @Override
         protected void updateItem(String mode, boolean empty) {
             super.updateItem(mode, empty);
-            setText(null);
-            setGraphic(empty || mode == null ? null :
-                    "Tous".equals(mode) ? new Label("Tous les modes") : PaymentModeIcons.graphic(mode));
+            if (empty || mode == null) {
+                setText(null);
+                setGraphic(null);
+            } else if ("Tous".equals(mode)) {
+                Label label = new Label("Tous les modes");
+                label.setStyle("-fx-text-fill: #34495e; -fx-font-size: 12px;");
+                setText(null);
+                setGraphic(label);
+            } else {
+                setText(null);
+                setGraphic(PaymentModeIcons.graphic(mode));
+            }
         }
     }
 }
