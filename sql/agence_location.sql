@@ -537,7 +537,7 @@ AND NOT EXISTS (SELECT 1 FROM utilisateur u WHERE u.email = c.email);
 
 INSERT INTO utilisateur (email, motDePasseHash, role, idClient, actif)
 SELECT 'admin@agence.com',
-       '$2a$10$g9mTofk5456VknMmvdQRKO.O5B55.b5FbtR5ofyf2LP2tfn17wZi',
+       '$2a$10$9gmKh4KFAJI7loilwHPrKOIjw8YEMVlfQGZ9aihueaWomJ88YlZBa',
        'ADMIN', NULL, 1
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM utilisateur u WHERE u.email = 'admin@agence.com');
