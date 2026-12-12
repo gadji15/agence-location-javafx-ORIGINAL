@@ -5,15 +5,20 @@ import dao.ContratDAO;
 import dao.ReservationDAO;
 import dao.VehiculeDAO;
 import javafx.scene.control.*;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.ScrollPane;
 import javafx.scene.layout.VBox;
 import javafx.geometry.Insets;
+import javafx.stage.Screen;
 import model.Client;
 import model.Contrat;
 import model.Reservation;
 import model.Vehicule;
 import utils.AsyncDataLoader;
 import utils.FormatUtil;
+import utils.FormModalDialog;
 import utils.NotificationManager;
 import utils.PDFGenerator;
 import view.ContratManagementView;
@@ -113,25 +118,29 @@ public class ContratController {
         }
 
         int dernierKilometrageEnregistre = vehicule.getKilometrage();
-        Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Clôture du contrat");
-        dialog.setHeaderText("Contrat #" + contrat.getIdContrat() + " — " + vehicule.getFullName());
-
         GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(10);
         grid.setPadding(new Insets(20));
+        grid.setStyle("-fx-background-color: #f8f9fa; -fx-background-radius: 8; "
+                + "-fx-border-color: #e0e5ec; -fx-border-radius: 8; -fx-border-width: 1;");
 
         int row = 0;
 
+        Label contratLabel = clotureLabel("Contrat #" + contrat.getIdContrat()
+                + " — " + vehicule.getFullName());
+        contratLabel.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+        grid.add(contratLabel, 0, row, 2, 1);
+
+        row++;
         VBox kilometrageReference = new VBox(5);
         kilometrageReference.setPadding(new Insets(11));
         kilometrageReference.setStyle("-fx-background-color: #eef6fb; -fx-background-radius: 6; "
                 + "-fx-border-color: #c9e2f2; -fx-border-radius: 6;");
-        Label referenceLabel = new Label("Dernier relevé enregistré : "
+        Label referenceLabel = clotureLabel("Dernier relevé enregistré : "
                 + formatKilometrage(dernierKilometrageEnregistre) + " km");
         referenceLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #245b78;");
-        Label referenceHelp = new Label("Repère issu de la fiche véhicule. Relevez le compteur physique au retour.");
+        Label referenceHelp = clotureLabel("Repère issu de la fiche véhicule. Relevez le compteur physique au retour.");
         referenceHelp.setWrapText(true);
         referenceHelp.setStyle("-fx-font-size: 11; -fx-text-fill: #526773;");
         kilometrageReference.getChildren().addAll(referenceLabel, referenceHelp);
@@ -141,18 +150,18 @@ public class ContratController {
         ComboBox<String> etatRetourCombo = new ComboBox<>();
         etatRetourCombo.getItems().addAll("BON", "MOYEN", "MAUVAIS");
         etatRetourCombo.setValue("BON");
-        grid.add(new Label("État du retour * :"), 0, row);
+        grid.add(clotureLabel("État du retour * :"), 0, row);
         grid.add(etatRetourCombo, 1, row);
 
         row++;
         TextField kilometrageField = new TextField();
         kilometrageField.setPromptText("Lecture réelle du compteur (km)");
         kilometrageField.setPrefWidth(250);
-        grid.add(new Label("Kilométrage au retour * :"), 0, row);
+        grid.add(clotureLabel("Kilométrage au retour * :"), 0, row);
         grid.add(kilometrageField, 1, row);
 
         row++;
-        Label kilometrageEcartLabel = new Label("Écart avec le dernier relevé : à saisir");
+        Label kilometrageEcartLabel = clotureLabel("Écart avec le dernier relevé : à saisir");
         kilometrageEcartLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #64748b;");
         grid.add(kilometrageEcartLabel, 0, row, 2, 1);
 
@@ -179,80 +188,85 @@ public class ContratController {
                 contrat.getDateDebutEffective(),
                 contrat.getDateFinEffective()
         ).toDays() + 1;
-        Label nombreJoursLabel = new Label(nombreJours + " jour(s)");
-        nombreJoursLabel.setStyle("-fx-font-weight: bold;");
-        grid.add(new Label("Nombre de jours :"), 0, row);
+        Label nombreJoursLabel = clotureLabel(nombreJours + " jour(s)");
+        nombreJoursLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #34495e;");
+        grid.add(clotureLabel("Nombre de jours :"), 0, row);
         grid.add(nombreJoursLabel, 1, row);
 
         row++;
         TextField prixJournalierField = new TextField(String.valueOf((int) contrat.getPrixJournalier()));
-        grid.add(new Label("Prix journalier :"), 0, row);
+        grid.add(clotureLabel("Prix journalier :"), 0, row);
         grid.add(prixJournalierField, 1, row);
 
         row++;
         grid.add(new Separator(), 0, row, 2, 1);
 
         row++;
-        Label montantProvisoireLabel = new Label("MONTANT PROVISOIRE (à la réservation)");
+        Label montantProvisoireLabel = clotureLabel("MONTANT PROVISOIRE (à la réservation)");
         montantProvisoireLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #3498db; -fx-font-size: 13;");
         grid.add(montantProvisoireLabel, 0, row, 2, 1);
 
         row++;
-        Label montantProvisoireValue = new Label(FormatUtil.formatFCFA(contrat.getMontantProvisoire()));
+        Label montantProvisoireValue = clotureLabel(FormatUtil.formatFCFA(contrat.getMontantProvisoire()));
         montantProvisoireValue.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50; -fx-font-size: 14;");
-        grid.add(new Label("Montant initial :"), 0, row);
+        grid.add(clotureLabel("Montant initial :"), 0, row);
         grid.add(montantProvisoireValue, 1, row);
 
         row++;
         grid.add(new Separator(), 0, row, 2, 1);
 
         row++;
-        Label fraisLabel = new Label("FRAIS SUPPLÉMENTAIRES (FCFA)");
+        Label fraisLabel = clotureLabel("FRAIS SUPPLÉMENTAIRES (FCFA)");
         fraisLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #e74c3c; -fx-font-size: 13;");
         grid.add(fraisLabel, 0, row, 2, 1);
 
-        row++;
         TextField fraisRetourField = new TextField("0");
-        grid.add(new Label("Frais retour différé :"), 0, row);
-        grid.add(fraisRetourField, 1, row);
-
-        row++;
         TextField fraisCarburantField = new TextField("0");
-        grid.add(new Label("Frais carburant :"), 0, row);
-        grid.add(fraisCarburantField, 1, row);
-
-        row++;
         TextField fraisRetardField = new TextField("0");
-        grid.add(new Label("Frais retard :"), 0, row);
-        grid.add(fraisRetardField, 1, row);
-
-        row++;
         TextField fraisDegradationField = new TextField("0");
-        grid.add(new Label("Frais dégradation :"), 0, row);
-        grid.add(fraisDegradationField, 1, row);
+        TextField remiseField = new TextField("0");
 
         row++;
-        TextField remiseField = new TextField("0");
-        grid.add(new Label("Remise :"), 0, row);
-        grid.add(remiseField, 1, row);
+        GridPane fraisGrid = new GridPane();
+        fraisGrid.setHgap(10);
+        fraisGrid.setVgap(8);
+        fraisGrid.add(clotureLabel("Retour différé :"), 0, 0);
+        fraisGrid.add(fraisRetourField, 1, 0);
+        fraisGrid.add(clotureLabel("Carburant :"), 2, 0);
+        fraisGrid.add(fraisCarburantField, 3, 0);
+        fraisGrid.add(clotureLabel("Retard :"), 0, 1);
+        fraisGrid.add(fraisRetardField, 1, 1);
+        fraisGrid.add(clotureLabel("Dégradation :"), 2, 1);
+        fraisGrid.add(fraisDegradationField, 3, 1);
+        fraisGrid.add(clotureLabel("Remise :"), 0, 2);
+        fraisGrid.add(remiseField, 1, 2);
+        GridPane.setHgrow(fraisRetourField, Priority.ALWAYS);
+        GridPane.setHgrow(fraisCarburantField, Priority.ALWAYS);
+        GridPane.setHgrow(fraisRetardField, Priority.ALWAYS);
+        GridPane.setHgrow(fraisDegradationField, Priority.ALWAYS);
+        GridPane.setHgrow(remiseField, Priority.ALWAYS);
+        fraisGrid.getColumnConstraints().addAll(
+                new ColumnConstraints(105), new ColumnConstraints(120),
+                new ColumnConstraints(95), new ColumnConstraints(120));
+        grid.add(fraisGrid, 0, row, 2, 1);
 
         row++;
         grid.add(new Separator(), 0, row, 2, 1);
 
         row++;
-        Label recapLabel = new Label("RÉCAPITULATIF");
+        Label recapLabel = clotureLabel("RÉCAPITULATIF");
         recapLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50; -fx-font-size: 14;");
         grid.add(recapLabel, 0, row, 2, 1);
 
         row++;
         Label montantTotalLabel = new Label("0 FCFA");
         montantTotalLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2ecc71; -fx-font-size: 18;");
-        grid.add(new Label("MONTANT FINAL :"), 0, row);
+        grid.add(clotureLabel("MONTANT FINAL :"), 0, row);
         grid.add(montantTotalLabel, 1, row);
 
         row++;
-        Label variationLabel = new Label("");
-        variationLabel.setStyle("-fx-font-size: 12; -fx-font-style: italic;");
+        Label variationLabel = clotureLabel("");
+        variationLabel.setStyle("-fx-text-fill: #7f8c8d; -fx-font-size: 12; -fx-font-style: italic;");
         grid.add(variationLabel, 0, row, 2, 1);
 
         double montantProvisoire = contrat.getMontantProvisoire();
@@ -297,9 +311,28 @@ public class ContratController {
 
         calculerMontant.run();
 
-        dialog.getDialogPane().setPrefWidth(560);
-        dialog.getDialogPane().setContent(grid);
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        javafx.stage.Window owner = view.getRoot().getScene() == null
+                ? null : view.getRoot().getScene().getWindow();
+        Screen screen = owner == null
+                ? Screen.getPrimary()
+                : Screen.getScreensForRectangle(owner.getX(), owner.getY(), owner.getWidth(), owner.getHeight())
+                        .stream().findFirst().orElse(Screen.getPrimary());
+        double screenWidth = screen.getVisualBounds().getWidth();
+        double screenHeight = screen.getVisualBounds().getHeight();
+        ScrollPane scrollPane = new ScrollPane(grid);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setFitToHeight(false);
+        scrollPane.setPannable(true);
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scrollPane.setMinViewportHeight(0);
+        scrollPane.setPrefViewportHeight(Math.min(620, screenHeight * 0.68));
+
+        Dialog<ButtonType> dialog = FormModalDialog.createActionDialog(view.getRoot(), scrollPane,
+                Math.min(780, screenWidth * 0.9), ButtonType.OK, ButtonType.CANCEL);
+        dialog.setTitle("Clôture du contrat");
+        DialogPane dialogPane = dialog.getDialogPane();
+        dialogPane.setMaxHeight(screenHeight * 0.88);
 
         Optional<ButtonType> result = dialog.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
@@ -374,6 +407,12 @@ public class ContratController {
                         "La clôture complète n’a pas abouti. Aucune confirmation ne peut être affichée.");
             }
         }
+    }
+
+    private Label clotureLabel(String text) {
+        Label label = new Label(text);
+        label.setStyle("-fx-text-fill: #34495e;");
+        return label;
     }
 
     // ===== LIBÉRATION DU VÉHICULE APRÈS CLÔTURE =====

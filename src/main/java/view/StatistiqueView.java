@@ -7,12 +7,14 @@ import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.PieChart;
 import javafx.scene.control.*;
+import javafx.scene.shape.Circle;
 import javafx.scene.layout.*;
 import javafx.scene.text.Text;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.time.Year;
+import java.util.List;
 import java.util.Map;
 
 public class StatistiqueView {
@@ -29,6 +31,7 @@ public class StatistiqueView {
     private GridPane cardsGrid;
     private BarChart<String, Number> monthlyChart;
     private PieChart statusPieChart;
+    private VBox statusLegend;
     private TableView<Map<String, Object>> topVehiculesTable;
     private TableView<Map<String, Object>> topClientsTable;
 
@@ -117,7 +120,9 @@ public class StatistiqueView {
             anneeComboBox.getItems().add(i);
         }
         anneeComboBox.setValue(Year.now().getValue());
-        anneeComboBox.setPrefWidth(80);
+        anneeComboBox.setMinWidth(115);
+        anneeComboBox.setPrefWidth(115);
+        anneeComboBox.setMaxWidth(115);
         anneeComboBox.getStyleClass().add("input-field");
 
         // Mois
@@ -128,7 +133,9 @@ public class StatistiqueView {
         moisComboBox.getItems().addAll("Tous", "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
                 "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre");
         moisComboBox.setValue("Tous");
-        moisComboBox.setPrefWidth(120);
+        moisComboBox.setMinWidth(180);
+        moisComboBox.setPrefWidth(180);
+        moisComboBox.setMaxWidth(180);
         moisComboBox.getStyleClass().add("input-field");
 
         actualiserButton = new Button("Actualiser");
@@ -220,15 +227,26 @@ public class StatistiqueView {
 
         statusPieChart = new PieChart();
         statusPieChart.setTitle("Statut des réservations");
-        statusPieChart.setPrefHeight(300);
+        statusPieChart.setPrefSize(620, 320);
+        statusPieChart.setMinSize(320, 280);
         statusPieChart.setMaxWidth(Double.MAX_VALUE);
-        statusPieChart.setLabelsVisible(true);
+        statusPieChart.getStyleClass().add("status-pie-chart");
+        statusPieChart.setLabelsVisible(false);
+        statusPieChart.setLegendVisible(false);
         statusPieChart.setClockwise(true);
         statusPieChart.setAnimated(false);
 
-        HBox pieContainer = new HBox();
+        statusLegend = new VBox(14);
+        statusLegend.setAlignment(Pos.CENTER_LEFT);
+        statusLegend.setPrefWidth(250);
+        statusLegend.setMinWidth(210);
+        statusLegend.setPadding(new Insets(16));
+
+        HBox pieContainer = new HBox(24);
         pieContainer.setAlignment(Pos.CENTER);
-        pieContainer.getChildren().add(statusPieChart);
+        pieContainer.setMinHeight(320);
+        HBox.setHgrow(statusPieChart, Priority.ALWAYS);
+        pieContainer.getChildren().addAll(statusPieChart, statusLegend);
 
         section.getChildren().addAll(title, pieContainer);
         return section;
@@ -296,6 +314,24 @@ public class StatistiqueView {
 
     public PieChart getStatusPieChart() {
         return statusPieChart;
+    }
+
+    /** Displays an explicit legend outside the chart's automatic label layout. */
+    public void setStatusLegend(List<String> labels) {
+        statusLegend.getChildren().clear();
+        if (labels == null) return;
+
+        String[] colors = {"#16a34a", "#d97706", "#dc2626", "#64748b"};
+        for (int index = 0; index < labels.size(); index++) {
+            Circle marker = new Circle(6, javafx.scene.paint.Color.web(colors[index % colors.length]));
+            Label label = new Label(labels.get(index));
+            label.setWrapText(true);
+            label.setStyle("-fx-text-fill: #34495e; -fx-font-size: 13px;");
+            HBox item = new HBox(10, marker, label);
+            item.setAlignment(Pos.CENTER_LEFT);
+            HBox.setHgrow(label, Priority.ALWAYS);
+            statusLegend.getChildren().add(item);
+        }
     }
 
     public TableView<Map<String, Object>> getTopVehiculesTable() {

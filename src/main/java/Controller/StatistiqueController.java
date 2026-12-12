@@ -139,17 +139,38 @@ public class StatistiqueController {
 
     private void loadPieChart(Map<String, Integer> distribution) {
         PieChart pieChart = view.getStatusPieChart();
-        pieChart.setData(FXCollections.observableArrayList());
+        List<Map.Entry<String, Integer>> orderedEntries = distribution.entrySet().stream()
+                .filter(entry -> entry.getValue() != null && entry.getValue() > 0)
+                .sorted(java.util.Comparator
+                        .comparingInt((Map.Entry<String, Integer> entry) -> statusOrder(entry.getKey()))
+                        .thenComparing(Map.Entry::getKey))
+                .toList();
 
-        for (Map.Entry<String, Integer> entry : distribution.entrySet()) {
-            if (entry.getValue() > 0) {
-                pieChart.getData().add(new PieChart.Data(
-                        statusLabel(entry.getKey()) + " (" + entry.getValue() + ")", entry.getValue()));
-            }
+        List<PieChart.Data> chartData = new java.util.ArrayList<>();
+        List<String> legendLabels = new java.util.ArrayList<>();
+        for (Map.Entry<String, Integer> entry : orderedEntries) {
+            String label = statusLabel(entry.getKey());
+            chartData.add(new PieChart.Data(label, entry.getValue()));
+            legendLabels.add(label + " : " + entry.getValue());
         }
+
+        // Remplacer le jeu complet en une seule opération évite les états
+        // transitoires où PieChart tente de repositionner ses étiquettes.
+        pieChart.setData(FXCollections.observableArrayList(chartData));
+        view.setStatusLegend(legendLabels);
         pieChart.setTitle(pieChart.getData().isEmpty()
                 ? "Aucune réservation pour la période sélectionnée"
                 : "Réservations par statut");
+    }
+
+    private int statusOrder(String status) {
+        return switch (status) {
+            case "VALIDE" -> 0;
+            case "EN_ATTENTE" -> 1;
+            case "REFUSEE" -> 2;
+            case "ANNULEE" -> 3;
+            default -> 4;
+        };
     }
 
     private String statusLabel(String status) {
@@ -211,6 +232,7 @@ public class StatistiqueController {
         view.getMonthlyChart().setTitle("Données indisponibles");
         view.getStatusPieChart().getData().clear();
         view.getStatusPieChart().setTitle("Données indisponibles");
+        view.setStatusLegend(List.of());
         view.getTopVehiculesTable().getItems().clear();
         view.getTopClientsTable().getItems().clear();
     }

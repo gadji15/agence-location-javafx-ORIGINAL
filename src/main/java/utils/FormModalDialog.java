@@ -13,12 +13,31 @@ public final class FormModalDialog {
     }
 
     public static Dialog<Void> create(Node ownerNode, Node content, double preferredWidth) {
+        Dialog<Void> dialog = new Dialog<>();
+        configure(dialog, ownerNode, content, preferredWidth);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CANCEL);
+        Node cancelButton = dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
+        cancelButton.setVisible(false);
+        cancelButton.setManaged(false);
+        return dialog;
+    }
+
+    public static Dialog<ButtonType> createActionDialog(Node ownerNode, Node content,
+                                                         double preferredWidth, ButtonType... buttonTypes) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        configure(dialog, ownerNode, content, preferredWidth);
+        if (buttonTypes != null && buttonTypes.length > 0) {
+            dialog.getDialogPane().getButtonTypes().addAll(buttonTypes);
+        }
+        return dialog;
+    }
+
+    private static void configure(Dialog<?> dialog, Node ownerNode, Node content, double preferredWidth) {
         Scene scene = ownerNode.getScene();
         if (scene == null || scene.getWindow() == null) {
             throw new IllegalStateException("Le formulaire doit être rattaché à une fenêtre avant son ouverture.");
         }
 
-        Dialog<Void> dialog = new Dialog<>();
         dialog.initOwner(scene.getWindow());
         dialog.initModality(Modality.WINDOW_MODAL);
         dialog.setResizable(true);
@@ -26,14 +45,9 @@ public final class FormModalDialog {
         DialogPane dialogPane = dialog.getDialogPane();
         dialogPane.setHeader(null);
         dialogPane.setContent(content);
-        dialogPane.getButtonTypes().add(ButtonType.CANCEL);
-        Node cancelButton = dialogPane.lookupButton(ButtonType.CANCEL);
-        cancelButton.setVisible(false);
-        cancelButton.setManaged(false);
         dialogPane.setPrefWidth(preferredWidth);
         dialogPane.setStyle("-fx-background-color: #ffffff; -fx-padding: 10;");
         dialogPane.getStylesheets().addAll(scene.getStylesheets());
-        return dialog;
     }
 
     public static void showError(Node ownerNode, String message) {

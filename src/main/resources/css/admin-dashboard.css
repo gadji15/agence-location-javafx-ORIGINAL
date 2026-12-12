@@ -364,6 +364,12 @@
     -fx-text-fill: #1f2937;
 }
 
+/* Palette fixe et cohérente avec la légende externe du graphique des réservations. */
+.status-pie-chart .default-color0.chart-pie { -fx-pie-color: #16a34a; }
+.status-pie-chart .default-color1.chart-pie { -fx-pie-color: #d97706; }
+.status-pie-chart .default-color2.chart-pie { -fx-pie-color: #dc2626; }
+.status-pie-chart .default-color3.chart-pie { -fx-pie-color: #64748b; }
+
 .input-field:focused {
     -fx-border-color: #3498db;
     -fx-background-color: white;
