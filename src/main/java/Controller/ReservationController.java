@@ -20,6 +20,7 @@ public class ReservationController {
     private VehiculeDAO vehiculeDAO;
     private ClientDao clientDAO;
     private ContratDAO contratDAO;
+    private ParkingDAO parkingDAO;
 
     public ReservationController(ReservationManagementView view) {
         this.view = view;
@@ -27,6 +28,7 @@ public class ReservationController {
         this.vehiculeDAO = new VehiculeDAO();
         this.clientDAO = new ClientDao();
         this.contratDAO = new ContratDAO();
+        this.parkingDAO = new ParkingDAO();
 
         view.setCallback(new ReservationManagementView.ReservationCallback() {
             @Override
@@ -193,6 +195,8 @@ public class ReservationController {
             return;
         }
 
+        if (!confirmerEtEffectuerTransfert(vehicule, parkingPrise)) return;
+
         view.clearFormError();
 
         String lieuPriseEnCharge = parkingPrise.getNom();
@@ -224,12 +228,17 @@ public class ReservationController {
                 view.showFormError("Ce véhicule vient d'être réservé sur cette période. Vérifiez sa disponibilité.");
                 view.refreshVehicleAvailability();
             }
+            case LIEU_PRISE_EN_CHARGE_INCOHERENT -> view.showFormError(
+                    "Le parking de prise en charge ne correspond plus à l’emplacement actuel du véhicule. Actualisez puis réessayez.");
             default -> view.showFormError("La réservation n'a pas été créée. Vérifiez les données puis réessayez.");
         }
     }
 
     private void creerReservation(int clientId, int vehiculeId, LocalDateTime dateDebut,
                                   LocalDateTime dateFin, String lieuPriseEnCharge, String lieuRetour) {
+        Vehicule vehicule = vehiculeDAO.getById(vehiculeId);
+        Parking parkingPrise = parkingDAO.getActiveUniqueByName(lieuPriseEnCharge);
+        if (vehicule == null || parkingPrise == null || !confirmerEtEffectuerTransfert(vehicule, parkingPrise)) return;
         Reservation reservation = new Reservation(
                 clientId, vehiculeId, dateDebut, dateFin, Reservation.STATUT_VALIDE,
                 lieuPriseEnCharge, lieuRetour
@@ -249,6 +258,9 @@ public class ReservationController {
         } else if (creation == ReservationDAO.ValidationResult.VEHICULE_NON_RESERVABLE) {
             NotificationManager.showError("Véhicule non réservable",
                     "Ce véhicule est en maintenance ou à nettoyer.");
+        } else if (creation == ReservationDAO.ValidationResult.LIEU_PRISE_EN_CHARGE_INCOHERENT) {
+            NotificationManager.showError("Emplacement incohérent",
+                    "Le parking de prise en charge doit correspondre à l’emplacement actuel du véhicule.");
         } else {
             NotificationManager.showError("Échec de création",
                     "La réservation n'a pas été créée. Vérifiez les données puis réessayez.");
@@ -309,6 +321,8 @@ public class ReservationController {
 
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
+            Parking lieuPrise = parkingDAO.getActiveUniqueByName(reservation.getLieuPriseEnCharge());
+            if (!confirmerEtEffectuerTransfert(vehicule, lieuPrise)) return;
             ReservationDAO.ValidationResult validation =
                     reservationDAO.validerAvecContrat(reservation.getIdReservation());
             switch (validation) {
@@ -326,10 +340,47 @@ public class ReservationController {
                         "Le véhicule est en maintenance ou à nettoyer. La réservation n'a pas été validée.");
                 case VEHICULE_INDISPONIBLE -> NotificationManager.showError("Période indisponible",
                         "Une autre réservation recouvre cette période. La réservation n'a pas été validée.");
+                case LIEU_PRISE_EN_CHARGE_INCOHERENT -> NotificationManager.showError("Emplacement incohérent",
+                        "Le parking de prise en charge ne correspond pas à l’emplacement actuel du véhicule.");
                 case ECHEC -> NotificationManager.showError("Échec de validation",
                         "Aucune modification n'a été conservée. Vérifiez la base puis réessayez.");
             }
         }
+    }
+
+    private boolean confirmerEtEffectuerTransfert(Vehicule vehicule, Parking destination) {
+        if (vehicule == null || destination == null) {
+            NotificationManager.showError("Parking introuvable",
+                    "Le parking de prise en charge doit être actif et avoir un nom unique.");
+            return false;
+        }
+        Integer parkingActuelId = vehicule.getIdParking();
+        if (parkingActuelId != null && parkingActuelId == destination.getIdParking()) return true;
+
+        Parking actuel = parkingActuelId == null ? null : parkingDAO.getById(parkingActuelId);
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmation.setTitle("Confirmer le transfert du véhicule");
+        confirmation.setHeaderText("Le véhicule n’est pas actuellement dans le parking choisi.");
+        confirmation.setContentText("Emplacement actuel : " + (actuel == null ? "non renseigné" : actuel.getNom())
+                + "\nPrise en charge prévue : " + destination.getNom()
+                + "\n\nConfirmez uniquement si le véhicule va réellement être transféré avant sa prise en charge.");
+        Optional<ButtonType> choice = confirmation.showAndWait();
+        if (choice.isEmpty() || choice.get() != ButtonType.OK) return false;
+
+        ParkingDAO.TransfertResultat transfert = parkingDAO.transfererVehicule(
+                vehicule.getIdVehicule(), destination.getIdParking());
+        switch (transfert) {
+            case SUCCES -> { return true; }
+            case VEHICULE_EN_COURS_DE_LOCATION -> NotificationManager.showError("Transfert impossible",
+                    "Le véhicule est déjà pris en charge dans le cadre d’une location en cours.");
+            case PARKING_COMPLET -> NotificationManager.showError("Parking complet",
+                    "Le parking choisi a atteint sa capacité. Sélectionnez un autre parking.");
+            case PARKING_INACTIF -> NotificationManager.showError("Parking inactif",
+                    "Le parking choisi n’est plus actif.");
+            default -> NotificationManager.showError("Transfert impossible",
+                    "Le déplacement du véhicule n’a pas été enregistré. Aucune réservation n’a été créée.");
+        }
+        return false;
     }
 
     // ===== REFUSER UNE RÉSERVATION =====

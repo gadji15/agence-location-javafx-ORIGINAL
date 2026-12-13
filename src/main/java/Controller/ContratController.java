@@ -3,6 +3,7 @@ package Controller;
 import dao.ClientDao;
 import dao.ContratDAO;
 import dao.ReservationDAO;
+import dao.ParkingDAO;
 import dao.VehiculeDAO;
 import javafx.scene.control.*;
 import javafx.scene.control.ScrollPane;
@@ -16,6 +17,7 @@ import model.Client;
 import model.Contrat;
 import model.Reservation;
 import model.Vehicule;
+import model.Parking;
 import utils.AsyncDataLoader;
 import utils.FormatUtil;
 import utils.FormModalDialog;
@@ -25,6 +27,8 @@ import utils.PDFSaveDialog;
 import view.ContratManagementView;
 
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.nio.file.Path;
 
@@ -35,6 +39,7 @@ public class ContratController {
     private ReservationDAO reservationDAO;
     private ClientDao clientDAO;
     private VehiculeDAO vehiculeDAO;
+    private ParkingDAO parkingDAO;
 
     public ContratController(ContratManagementView view) {
         this.view = view;
@@ -42,6 +47,7 @@ public class ContratController {
         this.reservationDAO = new ReservationDAO();
         this.clientDAO = new ClientDao();
         this.vehiculeDAO = new VehiculeDAO();
+        this.parkingDAO = new ParkingDAO();
 
         view.setCallback(new ContratManagementView.ContratCallback() {
             @Override
@@ -135,6 +141,59 @@ public class ContratController {
         grid.add(contratLabel, 0, row, 2, 1);
 
         row++;
+        ComboBox<Parking> parkingRetourCombo = new ComboBox<>();
+        List<Parking> parkingsActifs = parkingDAO.getActiveParkings();
+        parkingRetourCombo.getItems().setAll(parkingsActifs);
+        parkingRetourCombo.setMaxWidth(Double.MAX_VALUE);
+        parkingRetourCombo.setPromptText("Choisir le parking où le véhicule est rendu");
+        Map<Integer, Integer> placesDisponibles = new HashMap<>();
+        for (Parking parking : parkingsActifs) {
+            placesDisponibles.put(parking.getIdParking(), parkingDAO.getAvailableSpaces(parking.getIdParking()));
+        }
+        parkingRetourCombo.setCellFactory(list -> new ListCell<>() {
+            @Override
+            protected void updateItem(Parking parking, boolean empty) {
+                super.updateItem(parking, empty);
+                if (empty || parking == null) {
+                    setText(null);
+                    setDisable(false);
+                } else {
+                    int places = placesDisponibles.getOrDefault(parking.getIdParking(), 0);
+                    boolean dejaAffecte = vehicule.getIdParking() != null
+                            && vehicule.getIdParking() == parking.getIdParking();
+                    setText(parking.getNom() + " — " + (dejaAffecte
+                            ? "parking actuel du véhicule" : places == 0 ? "complet" : places + " place(s) libre(s)"));
+                    setDisable(places == 0 && !dejaAffecte);
+                }
+            }
+        });
+        Parking parkingRetourPrevu = parkingDAO.getActiveUniqueByName(reservation.getLieuRetour());
+        if (parkingRetourPrevu != null) {
+            for (Parking parking : parkingsActifs) {
+                if (parking.getIdParking() == parkingRetourPrevu.getIdParking()
+                        && (placesDisponibles.getOrDefault(parking.getIdParking(), 0) > 0
+                        || (vehicule.getIdParking() != null && vehicule.getIdParking() == parking.getIdParking()))) {
+                    parkingRetourCombo.setValue(parking);
+                    break;
+                }
+            }
+        }
+        grid.add(clotureLabel("Parking de retour * :"), 0, row);
+        grid.add(parkingRetourCombo, 1, row);
+        Label parkingHelp = clotureLabel("Le véhicule sera affecté à ce parking après validation de la clôture.");
+        parkingHelp.setStyle("-fx-font-size: 11; -fx-text-fill: #526773;");
+        grid.add(parkingHelp, 0, row + 1, 2, 1);
+        parkingRetourCombo.valueProperty().addListener((obs, oldParking, newParking) -> {
+            if (newParking == null) {
+                parkingHelp.setText("Sélectionnez le lieu où le véhicule est physiquement rendu.");
+                return;
+            }
+            parkingHelp.setText("Places libres actuellement : "
+                    + placesDisponibles.getOrDefault(newParking.getIdParking(), 0)
+                    + ". L’enregistrement revérifiera la capacité.");
+        });
+
+        row += 2;
         VBox kilometrageReference = new VBox(5);
         kilometrageReference.setPadding(new Insets(11));
         kilometrageReference.setStyle("-fx-background-color: #eef6fb; -fx-background-radius: 6; "
@@ -338,6 +397,11 @@ public class ContratController {
 
         Optional<ButtonType> result = dialog.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
+            Parking parkingRetour = parkingRetourCombo.getValue();
+            if (parkingRetour == null) {
+                NotificationManager.showError("Parking requis", "Sélectionnez un parking de retour actif.");
+                return;
+            }
             String etatRetour = etatRetourCombo.getValue();
             String kmStr = kilometrageField.getText().trim();
 
@@ -385,7 +449,8 @@ public class ContratController {
 
             ContratDAO.ClotureResultat cloture = contratDAO.cloturerAvecFacture(
                     contrat.getIdContrat(), etatRetour, kilometrageFinal, nombreJours, prix,
-                    fraisRetour, fraisCarburant, fraisRetard, fraisDegradation, remise);
+                    fraisRetour, fraisCarburant, fraisRetard, fraisDegradation, remise,
+                    parkingRetour.getIdParking());
             switch (cloture) {
                 case SUCCES -> {
                     NotificationManager.showSuccess("Contrat clôturé",
@@ -405,6 +470,15 @@ public class ContratController {
                         "Le kilométrage final doit être supérieur ou égal au kilométrage actuel du véhicule.");
                 case MONTANT_INVALIDE -> NotificationManager.showError("Montant invalide",
                         "Vérifiez les montants, la durée et le kilométrage saisis.");
+                case PARKING_INTROUVABLE -> NotificationManager.showError("Parking introuvable",
+                        "Le parking sélectionné n’existe plus. Actualisez puis recommencez.");
+                case PARKING_INACTIF -> NotificationManager.showError("Parking inactif",
+                        "Choisissez un parking actuellement actif.");
+                case PARKING_COMPLET -> {
+                    NotificationManager.showError("Parking complet",
+                            "Ce parking n’a plus de place disponible. Choisissez un autre parking pour terminer la clôture.");
+                    showCloturerDialog(contrat);
+                }
                 default -> NotificationManager.showError("Clôture échouée",
                         "La clôture complète n’a pas abouti. Aucune confirmation ne peut être affichée.");
             }

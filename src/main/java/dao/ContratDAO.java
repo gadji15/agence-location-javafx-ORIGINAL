@@ -16,6 +16,9 @@ public class ContratDAO {
         FACTURE_EXISTANTE,
         KILOMETRAGE_INVALIDE,
         MONTANT_INVALIDE,
+        PARKING_INTROUVABLE,
+        PARKING_INACTIF,
+        PARKING_COMPLET,
         ECHEC
     }
 
@@ -288,7 +291,8 @@ public class ContratDAO {
     public ClotureResultat cloturerAvecFacture(int contratId, String etatRetour, int kilometrageFinal,
                                                int nombreJours, double prixJournalier,
                                                double fraisRetourDiffere, double fraisCarburant,
-                                               double fraisRetard, double fraisDegradation, double remise) {
+                                               double fraisRetard, double fraisDegradation, double remise,
+                                               int parkingRetourId) {
         double[] montants = {prixJournalier, fraisRetourDiffere, fraisCarburant,
                 fraisRetard, fraisDegradation, remise};
         for (double montant : montants) {
@@ -308,6 +312,12 @@ public class ContratDAO {
                 + "FROM contratlocation c JOIN reservation r ON r.idReservation = c.idReservation "
                 + "WHERE c.idContrat = ? FOR UPDATE";
         String lockVehicleSql = "SELECT kilometrage FROM vehicule WHERE idVehicule = ? FOR UPDATE";
+        String lockParkingSql = "SELECT capacite, actif FROM parking WHERE idParking = ? FOR UPDATE";
+        String occupancySql = "SELECT COUNT(*) AS occupation FROM vehicule v WHERE v.idParking = ? "
+                + "AND v.actif = TRUE AND v.idVehicule <> ? AND NOT EXISTS ("
+                + "SELECT 1 FROM reservation r JOIN contratlocation c ON c.idReservation = r.idReservation "
+                + "WHERE r.idVehicule = v.idVehicule AND c.statut = 'EN_COURS' "
+                + "AND c.dateDebutEffective <= CURRENT_TIMESTAMP)";
         String invoiceExistsSql = "SELECT 1 FROM facture WHERE idContrat = ? LIMIT 1";
         String closeSql = "UPDATE contratlocation SET etatRetour = ?, kilometrageFinal = ?, nombreJours = ?, "
                 + "prixJournalier = ?, sousTotal = ?, fraisRetourDiffere = ?, fraisCarburant = ?, "
@@ -317,7 +327,7 @@ public class ContratDAO {
                 + "resteAPayer, statut, pdfPath, datePaiement) VALUES (?, ?, ?, 0, ?, ?, NULL, NULL)";
         String sanctionSql = "INSERT INTO sanction (idClient, idContrat, idFacture, type, montant, "
                 + "description, dateEnregistrement, statut) VALUES (?, ?, ?, 'DEGRADATION', ?, ?, ?, 'ACTIVE')";
-        String vehicleStatusSql = "UPDATE vehicule v SET v.kilometrage = ?, v.statut = CASE "
+        String vehicleStatusSql = "UPDATE vehicule v SET v.kilometrage = ?, v.idParking = ?, v.statut = CASE "
                 + "WHEN v.actif = FALSE THEN v.statut "
                 + "WHEN EXISTS (SELECT 1 FROM reservation r WHERE r.idVehicule = v.idVehicule "
                 + "AND r.idReservation <> ? AND r.statut = 'VALIDE') THEN 'RESERVE' "
@@ -354,6 +364,26 @@ public class ContratDAO {
                         if (kilometrageFinal < rs.getInt("kilometrage")) {
                             conn.rollback();
                             return ClotureResultat.KILOMETRAGE_INVALIDE;
+                        }
+                    }
+                }
+
+                int capacite;
+                try (PreparedStatement stmt = conn.prepareStatement(lockParkingSql)) {
+                    stmt.setInt(1, parkingRetourId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next()) { conn.rollback(); return ClotureResultat.PARKING_INTROUVABLE; }
+                        if (!rs.getBoolean("actif")) { conn.rollback(); return ClotureResultat.PARKING_INACTIF; }
+                        capacite = rs.getInt("capacite");
+                    }
+                }
+                try (PreparedStatement stmt = conn.prepareStatement(occupancySql)) {
+                    stmt.setInt(1, parkingRetourId);
+                    stmt.setInt(2, vehiculeId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (rs.next() && rs.getInt("occupation") >= capacite) {
+                            conn.rollback();
+                            return ClotureResultat.PARKING_COMPLET;
                         }
                     }
                 }
@@ -414,8 +444,9 @@ public class ContratDAO {
 
                 try (PreparedStatement stmt = conn.prepareStatement(vehicleStatusSql)) {
                     stmt.setInt(1, kilometrageFinal);
-                    stmt.setInt(2, reservationId);
-                    stmt.setInt(3, vehiculeId);
+                    stmt.setInt(2, parkingRetourId);
+                    stmt.setInt(3, reservationId);
+                    stmt.setInt(4, vehiculeId);
                     // L'UPDATE peut légitimement laisser le véhicule à RESERVE si une autre
                     // réservation validée existe ; le véhicule a déjà été verrouillé et trouvé.
                     stmt.executeUpdate();

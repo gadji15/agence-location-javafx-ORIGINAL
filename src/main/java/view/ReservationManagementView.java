@@ -88,6 +88,7 @@ public class ReservationManagementView {
     private ReservationDAO reservationDAO;
 
     private final Map<Integer, VehicleAvailability> vehicleAvailability = new HashMap<>();
+    private Map<Integer, Integer> placesDisponiblesParParking = Map.of();
     private long availabilityRequestVersion;
     private boolean vehicleOptionsLoaded;
     private boolean availabilityCheckRunning;
@@ -251,6 +252,14 @@ public class ReservationManagementView {
         vehiculeComboBox.getStyleClass().add("input-field");
         configureVehicleCells();
         vehiculeComboBox.valueProperty().addListener((obs, oldValue, newValue) -> {
+            if (newValue != null && newValue.getIdParking() != null) {
+                lieuPriseEnChargeComboBox.getItems().stream()
+                        .filter(parking -> parking.getIdParking() == newValue.getIdParking())
+                        .findFirst().ifPresentOrElse(lieuPriseEnChargeComboBox::setValue,
+                                () -> lieuPriseEnChargeComboBox.setValue(null));
+            } else {
+                lieuPriseEnChargeComboBox.setValue(null);
+            }
             if (!suppressAvailabilityRefresh) {
                 clearFormError();
                 updateAvailabilityMessage();
@@ -349,6 +358,22 @@ public class ReservationManagementView {
         };
         lieuPriseEnChargeComboBox.setConverter(parkingConverter);
         lieuRetourComboBox.setConverter(parkingConverter);
+        lieuRetourComboBox.setCellFactory(list -> new ListCell<>() {
+            @Override
+            protected void updateItem(Parking parking, boolean empty) {
+                super.updateItem(parking, empty);
+                setText(empty || parking == null ? null : parking.getNom() + " — "
+                        + placesDisponiblesParParking.getOrDefault(parking.getIdParking(), 0) + " place(s) libre(s)");
+            }
+        });
+        lieuRetourComboBox.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(Parking parking, boolean empty) {
+                super.updateItem(parking, empty);
+                setText(empty || parking == null ? null : parking.getNom() + " — "
+                        + placesDisponiblesParParking.getOrDefault(parking.getIdParking(), 0) + " place(s) libre(s)");
+            }
+        });
 
         // ===== MESSAGE D'ERREUR =====
         formErrorLabel = new Label();
@@ -974,11 +999,15 @@ public class ReservationManagementView {
         lieuRetourComboBox.setPromptText("Chargement des parkings…");
 
         AsyncDataLoader.load(() -> new ReservationFormOptions(
-                clientDAO.getAll(), vehiculeDAO.getVehiculesActifs(), parkingDAO.getAll()), options -> {
+                clientDAO.getAll(), vehiculeDAO.getVehiculesActifs(), parkingDAO.getActiveParkings(),
+                parkingDAO.getAvailableSpacesForAll()), options -> {
             clientComboBox.getItems().setAll(options.clients);
             vehiculeComboBox.getItems().setAll(options.vehicules);
+            placesDisponiblesParParking = options.placesDisponibles;
             lieuPriseEnChargeComboBox.getItems().setAll(options.parkings);
-            lieuRetourComboBox.getItems().setAll(options.parkings);
+            lieuRetourComboBox.getItems().setAll(options.parkings.stream()
+                    .filter(parking -> placesDisponiblesParParking.getOrDefault(parking.getIdParking(), 0) > 0)
+                    .toList());
             vehicleOptionsLoaded = true;
             configureVehicleCells();
             clientComboBox.setPromptText("Sélectionner un client...");
@@ -987,7 +1016,7 @@ public class ReservationManagementView {
             lieuRetourComboBox.setPromptText("Sélectionner un parking...");
             System.out.println("📋 " + options.clients.size() + " clients chargés");
             System.out.println("🚗 " + options.vehicules.size() + " véhicules actifs chargés");
-            System.out.println("🅿️ " + options.parkings.size() + " parkings chargés");
+            System.out.println("🅿️ " + options.parkings.size() + " parkings actifs chargés");
             refreshVehicleAvailability();
         }, exception -> {
             vehicleOptionsLoaded = false;
@@ -1016,11 +1045,14 @@ public class ReservationManagementView {
         private final List<Client> clients;
         private final List<Vehicule> vehicules;
         private final List<Parking> parkings;
+        private final Map<Integer, Integer> placesDisponibles;
 
-        private ReservationFormOptions(List<Client> clients, List<Vehicule> vehicules, List<Parking> parkings) {
+        private ReservationFormOptions(List<Client> clients, List<Vehicule> vehicules, List<Parking> parkings,
+                                       Map<Integer, Integer> placesDisponibles) {
             this.clients = clients;
             this.vehicules = vehicules;
             this.parkings = parkings;
+            this.placesDisponibles = placesDisponibles;
         }
     }
 

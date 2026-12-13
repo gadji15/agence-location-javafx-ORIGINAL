@@ -6,6 +6,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import model.Contrat;
+import javafx.scene.control.cell.PropertyValueFactory;
 import utils.FormatUtil;
 import utils.UiIcons;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
@@ -37,6 +38,7 @@ public class ClientContratView {
     private TableColumn<Contrat, String> colEtatRetour;
     private TableColumn<Contrat, String> colKilometrage;
     private TableColumn<Contrat, String> colStatut;
+    private TableColumn<Contrat, Void> colActions;
 
     // ===== FORMATTEUR DE DATE =====
     private DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -46,6 +48,7 @@ public class ClientContratView {
         void onSearch(String keyword);
         void onFilter(String statut);
         void onRefresh();
+        void onChooseReturnParking(Contrat contrat);
     }
 
     private ContratCallback callback;
@@ -242,11 +245,39 @@ public class ClientContratView {
         });
         colStatut.setPrefWidth(120);
 
+        colActions = new TableColumn<>("Retour");
+        colActions.setPrefWidth(150);
+        colActions.setCellFactory(column -> new TableCell<>() {
+            private final Button chooseButton = new Button("Choisir le parking");
+            {
+                chooseButton.setStyle("-fx-background-color: #2878a5; -fx-text-fill: white; "
+                        + "-fx-padding: 5 10; -fx-background-radius: 4; -fx-cursor: hand;");
+                chooseButton.setOnAction(event -> {
+                    Contrat contrat = getTableView().getItems().get(getIndex());
+                    if (callback != null && contrat != null) callback.onChooseReturnParking(contrat);
+                });
+            }
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    Contrat contrat = getTableView().getItems().get(getIndex());
+                    boolean enCours = contrat != null && Contrat.STATUT_EN_COURS.equals(contrat.getStatut());
+                    chooseButton.setDisable(!enCours);
+                    chooseButton.setVisible(enCours);
+                    chooseButton.setManaged(enCours);
+                    setGraphic(enCours ? chooseButton : null);
+                }
+            }
+        });
+
         contratTable.getColumns().addAll(
                 colId, colReservation, colVehicule,
                 colDateSignature, colDateDebut, colDateFin,
                 colMontantProvisoire, colMontantFinal,
-                colEtatRetour, colKilometrage, colStatut
+                colEtatRetour, colKilometrage, colStatut, colActions
         );
         TableViewSupport.configureResponsive(contratTable);
     }

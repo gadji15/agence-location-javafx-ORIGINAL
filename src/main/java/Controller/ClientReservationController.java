@@ -20,6 +20,7 @@ import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 
 public class ClientReservationController {
 
@@ -31,6 +32,8 @@ public class ClientReservationController {
     private long availabilityRequestVersion;
     private LocalDateTime suggestedStart;
     private LocalDateTime suggestedEnd;
+    private List<Parking> parkingsActifs = List.of();
+    private Map<Integer, Integer> placesDisponibles = Map.of();
 
     public ClientReservationController(ClientReservationView view) {
         this.view = view;
@@ -53,7 +56,10 @@ public class ClientReservationController {
         view.getRefreshButton().setOnAction(e -> loadReservations());
         view.getStatutFilterComboBox().setOnAction(e -> filterByStatut());
         view.getSubmitReservationButton().setOnAction(e -> creerReservation());
-        view.getVehiculeComboBox().valueProperty().addListener((obs, oldValue, newValue) -> refreshVehicleAvailability());
+        view.getVehiculeComboBox().valueProperty().addListener((obs, oldValue, newValue) -> {
+            actualiserLieuxPourVehicule();
+            refreshVehicleAvailability();
+        });
         view.getDateDebutPicker().valueProperty().addListener((obs, oldValue, newValue) -> refreshVehicleAvailability());
         view.getDateFinPicker().valueProperty().addListener((obs, oldValue, newValue) -> refreshVehicleAvailability());
         view.getApplySuggestedDatesButton().setOnAction(e -> applySuggestedDates());
@@ -154,23 +160,41 @@ public class ClientReservationController {
 
     // ===== NOUVELLE MÉTHODE : CHARGER LES PARKINGS =====
     private void loadParkings() {
-        List<Parking> parkings = parkingDAO.getAll();
-        view.loadParkings(parkings);
-        System.out.println("🅿️ " + parkings.size() + " parkings chargés");
+        parkingsActifs = parkingDAO.getActiveParkings();
+        placesDisponibles = parkingDAO.getAvailableSpacesForAll();
+        actualiserLieuxPourVehicule();
     }
 
     private void loadInitialParkings() {
         view.getLieuPriseEnChargeComboBox().setPromptText("Chargement des parkings…");
         view.getLieuRetourComboBox().setPromptText("Chargement des parkings…");
-        AsyncDataLoader.load(parkingDAO::getAll, parkings -> {
-            view.loadParkings(parkings);
+        AsyncDataLoader.load(() -> new ParkingOptions(parkingDAO.getActiveParkings(),
+                parkingDAO.getAvailableSpacesForAll()), options -> {
+            parkingsActifs = options.parkings;
+            placesDisponibles = options.placesDisponibles;
+            actualiserLieuxPourVehicule();
             view.getLieuPriseEnChargeComboBox().setPromptText("Sélectionner un parking...");
             view.getLieuRetourComboBox().setPromptText("Sélectionner un parking...");
-            System.out.println("🅿️ " + parkings.size() + " parkings chargés");
+            System.out.println("🅿️ " + parkingsActifs.size() + " parkings actifs chargés");
         }, exception -> {
             view.getLieuPriseEnChargeComboBox().setPromptText("Erreur de chargement. Réessayez.");
             view.getLieuRetourComboBox().setPromptText("Erreur de chargement. Réessayez.");
         });
+    }
+
+    private void actualiserLieuxPourVehicule() {
+        Vehicule vehicule = view.getVehiculeComboBox().getValue();
+        view.loadParkings(parkingsActifs, placesDisponibles,
+                vehicule == null ? null : vehicule.getIdParking());
+    }
+
+    private static final class ParkingOptions {
+        private final List<Parking> parkings;
+        private final Map<Integer, Integer> placesDisponibles;
+        private ParkingOptions(List<Parking> parkings, Map<Integer, Integer> placesDisponibles) {
+            this.parkings = parkings;
+            this.placesDisponibles = placesDisponibles;
+        }
     }
 
     // ===== CRÉATION AVEC COMBOBOX PARKINGS =====
@@ -250,6 +274,8 @@ public class ClientReservationController {
         } else if (creation == ReservationDAO.ValidationResult.VEHICULE_INACTIF) {
             view.showFormError("Ce véhicule n'est plus actif. Actualisez la liste et réessayez.");
             loadVehicules();
+        } else if (creation == ReservationDAO.ValidationResult.LIEU_PRISE_EN_CHARGE_INCOHERENT) {
+            view.showFormError("Le véhicule n’est pas affecté à ce parking. Choisissez un autre véhicule ou contactez l’agence pour organiser son transfert.");
         } else {
             view.showFormError("Erreur lors de la création de la réservation. Vérifiez les données puis réessayez.");
         }

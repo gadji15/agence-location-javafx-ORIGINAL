@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 
 public class ClientReservationView {
 
@@ -73,6 +74,7 @@ public class ClientReservationView {
     }
 
     private ReservationCallback callback;
+    private Map<Integer, Integer> placesDisponiblesParParking = Map.of();
 
     public ClientReservationView() {
         initUI();
@@ -224,6 +226,8 @@ public class ClientReservationView {
         lieuPriseEnChargeComboBox.setPromptText("Sélectionner un parking...");
         lieuPriseEnChargeComboBox.setPrefWidth(200);
         lieuPriseEnChargeComboBox.getStyleClass().add("input-field");
+        lieuPriseEnChargeComboBox.setDisable(true);
+        lieuPriseEnChargeComboBox.setPromptText("Déterminé selon le véhicule");
 
         Label lieuRetourLabel = new Label("Lieu de retour *");
         lieuRetourLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: #34495e;");
@@ -250,6 +254,22 @@ public class ClientReservationView {
         };
         lieuPriseEnChargeComboBox.setConverter(parkingConverter);
         lieuRetourComboBox.setConverter(parkingConverter);
+        lieuRetourComboBox.setCellFactory(list -> new ListCell<>() {
+            @Override
+            protected void updateItem(Parking parking, boolean empty) {
+                super.updateItem(parking, empty);
+                setText(empty || parking == null ? null : parking.getNom() + " — "
+                        + placesDisponiblesParParking.getOrDefault(parking.getIdParking(), 0) + " place(s) libre(s)");
+            }
+        });
+        lieuRetourComboBox.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(Parking parking, boolean empty) {
+                super.updateItem(parking, empty);
+                setText(empty || parking == null ? null : parking.getNom() + " — "
+                        + placesDisponiblesParParking.getOrDefault(parking.getIdParking(), 0) + " place(s) libre(s)");
+            }
+        });
 
         // ===== MESSAGE D'ERREUR =====
         formErrorLabel = new Label();
@@ -627,6 +647,20 @@ public class ClientReservationView {
             lieuRetourComboBox.getItems().clear();
             lieuRetourComboBox.getItems().addAll(parkings);
         }
+    }
+
+    public void loadParkings(List<Parking> parkings, Map<Integer, Integer> placesDisponibles,
+                             Integer parkingActuelVehicule) {
+        if (parkings == null) return;
+        placesDisponiblesParParking = placesDisponibles == null ? Map.of() : Map.copyOf(placesDisponibles);
+        lieuPriseEnChargeComboBox.getItems().setAll(parkings);
+        lieuPriseEnChargeComboBox.setValue(parkingActuelVehicule == null ? null : parkings.stream()
+                .filter(p -> p.getIdParking() == parkingActuelVehicule).findFirst().orElse(null));
+        List<Parking> lieuxRetourPossibles = parkings.stream()
+                .filter(p -> placesDisponiblesParParking.getOrDefault(p.getIdParking(), 0) > 0)
+                .toList();
+        lieuRetourComboBox.getItems().setAll(lieuxRetourPossibles);
+        lieuRetourComboBox.setValue(null);
     }
 
     // ===== GETTERS =====

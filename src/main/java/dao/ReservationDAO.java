@@ -16,8 +16,11 @@ public class ReservationDAO {
         VEHICULE_INACTIF,
         VEHICULE_NON_RESERVABLE,
         VEHICULE_INDISPONIBLE,
+        LIEU_PRISE_EN_CHARGE_INCOHERENT,
         ECHEC
     }
+
+    public enum ChoixRetourResult { SUCCES, CONTRAT_INTROUVABLE, CONTRAT_CLOTURE, PARKING_INTROUVABLE, PARKING_INACTIF, PARKING_COMPLET, ECHEC }
 
     private static final String SELECT_RESERVATIONS_AVEC_AFFICHAGE =
             "SELECT r.*, CONCAT_WS(' ', c.prenom, c.nom) AS nomClientAffichage, " +
@@ -68,7 +71,7 @@ public class ReservationDAO {
             return ValidationResult.ECHEC;
         }
 
-        String vehicleSql = "SELECT actif, statut FROM vehicule WHERE idVehicule = ? FOR UPDATE";
+        String vehicleSql = "SELECT actif, statut, idParking FROM vehicule WHERE idVehicule = ? FOR UPDATE";
         String overlapSql = "SELECT 1 FROM reservation WHERE idVehicule = ? "
                 + "AND statut NOT IN ('REFUSEE', 'ANNULEE') AND dateDebut <= ? AND dateFin >= ? LIMIT 1";
         String insertSql = "INSERT INTO reservation (idClient, idVehicule, dateDebut, dateFin, "
@@ -90,6 +93,12 @@ public class ReservationDAO {
                                 && !"LOUE".equals(statut)) {
                             conn.rollback();
                             return ValidationResult.VEHICULE_NON_RESERVABLE;
+                        }
+                        int lieuParkingId = resolveActiveParkingId(conn, reservation.getLieuPriseEnCharge());
+                        int currentParkingId = rs.getInt("idParking");
+                        if (lieuParkingId <= 0 || rs.wasNull() || lieuParkingId != currentParkingId) {
+                            conn.rollback();
+                            return ValidationResult.LIEU_PRISE_EN_CHARGE_INCOHERENT;
                         }
                     }
                 }
@@ -294,6 +303,79 @@ public class ReservationDAO {
         return false;
     }
 
+    /** Le client choisit un parking de retour actif; seul le nom est persiste, conformément au modèle existant. */
+    public ChoixRetourResult choisirParkingRetourClient(int contratId, int clientId, int parkingId) {
+        String contractSql = "SELECT c.statut, r.idReservation, r.idVehicule "
+                + "FROM contratlocation c JOIN reservation r ON r.idReservation = c.idReservation "
+                + "JOIN vehicule v ON v.idVehicule = r.idVehicule "
+                + "WHERE c.idContrat = ? AND r.idClient = ? FOR UPDATE";
+        String parkingSql = "SELECT nom, capacite, actif FROM parking WHERE idParking = ? FOR UPDATE";
+        String occupancySql = "SELECT COUNT(*) AS occupation FROM vehicule v WHERE v.idParking = ? "
+                + "AND v.actif = TRUE AND v.idVehicule <> ? AND NOT EXISTS ("
+                + "SELECT 1 FROM reservation r JOIN contratlocation c ON c.idReservation = r.idReservation "
+                + "WHERE r.idVehicule = v.idVehicule AND c.statut = 'EN_COURS' "
+                + "AND c.dateDebutEffective <= CURRENT_TIMESTAMP)";
+        try (Connection conn = DatabaseConnection.getInstance().getConnection()) {
+            boolean oldAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                int reservationId;
+                int vehiculeId;
+                String statutContrat;
+                try (PreparedStatement stmt = conn.prepareStatement(contractSql)) {
+                    stmt.setInt(1, contratId);
+                    stmt.setInt(2, clientId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next()) { conn.rollback(); return ChoixRetourResult.CONTRAT_INTROUVABLE; }
+                        statutContrat = rs.getString("statut");
+                        reservationId = rs.getInt("idReservation");
+                        vehiculeId = rs.getInt("idVehicule");
+                    }
+                }
+                if (!model.Contrat.STATUT_EN_COURS.equals(statutContrat)) {
+                    conn.rollback();
+                    return ChoixRetourResult.CONTRAT_CLOTURE;
+                }
+                String nomParking;
+                int capacite;
+                try (PreparedStatement stmt = conn.prepareStatement(parkingSql)) {
+                    stmt.setInt(1, parkingId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next()) { conn.rollback(); return ChoixRetourResult.PARKING_INTROUVABLE; }
+                        if (!rs.getBoolean("actif")) { conn.rollback(); return ChoixRetourResult.PARKING_INACTIF; }
+                        nomParking = rs.getString("nom");
+                        capacite = rs.getInt("capacite");
+                    }
+                }
+                try (PreparedStatement stmt = conn.prepareStatement(occupancySql)) {
+                    stmt.setInt(1, parkingId);
+                    stmt.setInt(2, vehiculeId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (rs.next() && rs.getInt("occupation") >= capacite) {
+                            conn.rollback();
+                            return ChoixRetourResult.PARKING_COMPLET;
+                        }
+                    }
+                }
+                try (PreparedStatement stmt = conn.prepareStatement(
+                        "UPDATE reservation SET lieuRetour = ? WHERE idReservation = ? AND idClient = ?")) {
+                    stmt.setString(1, nomParking);
+                    stmt.setInt(2, reservationId);
+                    stmt.setInt(3, clientId);
+                    if (stmt.executeUpdate() != 1) throw new SQLException("Le lieu de retour n'a pas été enregistré.");
+                }
+                conn.commit();
+                return ChoixRetourResult.SUCCES;
+            } catch (SQLException | RuntimeException e) {
+                conn.rollback();
+                throw e;
+            } finally { conn.setAutoCommit(oldAutoCommit); }
+        } catch (SQLException | RuntimeException e) {
+            e.printStackTrace();
+            return ChoixRetourResult.ECHEC;
+        }
+    }
+
     public boolean updateStatut(int reservationId, String statut) {
         String sql = "UPDATE reservation SET statut = ? WHERE idReservation = ?";
 
@@ -314,9 +396,9 @@ public class ReservationDAO {
 
     /** Valide une demande, réserve le véhicule et crée son contrat dans une seule transaction. */
     public ValidationResult validerAvecContrat(int reservationId) {
-        String reservationSql = "SELECT idVehicule, dateDebut, dateFin, statut FROM reservation "
+        String reservationSql = "SELECT idVehicule, dateDebut, dateFin, statut, lieuPriseEnCharge FROM reservation "
                 + "WHERE idReservation = ? FOR UPDATE";
-        String vehicleSql = "SELECT prixJournalier, actif, statut FROM vehicule WHERE idVehicule = ? FOR UPDATE";
+        String vehicleSql = "SELECT prixJournalier, actif, statut, idParking FROM vehicule WHERE idVehicule = ? FOR UPDATE";
         String overlapSql = "SELECT 1 FROM reservation WHERE idVehicule = ? AND idReservation <> ? "
                 + "AND statut NOT IN ('REFUSEE', 'ANNULEE') AND dateDebut <= ? AND dateFin >= ? LIMIT 1";
         String updateReservationSql = "UPDATE reservation SET statut = ? "
@@ -334,6 +416,7 @@ public class ReservationDAO {
                 int vehiculeId;
                 LocalDateTime dateDebut;
                 LocalDateTime dateFin;
+                String lieuPriseEnCharge;
                 try (PreparedStatement stmt = conn.prepareStatement(reservationSql)) {
                     stmt.setInt(1, reservationId);
                     try (ResultSet rs = stmt.executeQuery()) {
@@ -344,6 +427,7 @@ public class ReservationDAO {
                         vehiculeId = rs.getInt("idVehicule");
                         dateDebut = rs.getTimestamp("dateDebut").toLocalDateTime();
                         dateFin = rs.getTimestamp("dateFin").toLocalDateTime();
+                        lieuPriseEnCharge = rs.getString("lieuPriseEnCharge");
                     }
                 }
 
@@ -362,6 +446,11 @@ public class ReservationDAO {
                             return ValidationResult.VEHICULE_NON_RESERVABLE;
                         }
                         prixJournalier = rs.getDouble("prixJournalier");
+                        int currentParkingId = rs.getInt("idParking");
+                        if (rs.wasNull() || resolveActiveParkingId(conn, lieuPriseEnCharge) != currentParkingId) {
+                            conn.rollback();
+                            return ValidationResult.LIEU_PRISE_EN_CHARGE_INCOHERENT;
+                        }
                     }
                 }
 
@@ -443,7 +532,7 @@ public class ReservationDAO {
             return ValidationResult.ECHEC;
         }
 
-        String vehicleSql = "SELECT prixJournalier, actif, statut FROM vehicule WHERE idVehicule = ? FOR UPDATE";
+        String vehicleSql = "SELECT prixJournalier, actif, statut, idParking FROM vehicule WHERE idVehicule = ? FOR UPDATE";
         String overlapSql = "SELECT 1 FROM reservation WHERE idVehicule = ? "
                 + "AND statut NOT IN ('REFUSEE', 'ANNULEE') AND dateDebut <= ? AND dateFin >= ? LIMIT 1";
         String insertReservationSql = "INSERT INTO reservation (idClient, idVehicule, dateDebut, dateFin, "
@@ -473,6 +562,11 @@ public class ReservationDAO {
                             return ValidationResult.VEHICULE_NON_RESERVABLE;
                         }
                         prixJournalier = rs.getDouble("prixJournalier");
+                        int currentParkingId = rs.getInt("idParking");
+                        if (rs.wasNull() || resolveActiveParkingId(conn, reservation.getLieuPriseEnCharge()) != currentParkingId) {
+                            conn.rollback();
+                            return ValidationResult.LIEU_PRISE_EN_CHARGE_INCOHERENT;
+                        }
                     }
                 }
 
@@ -753,6 +847,20 @@ public class ReservationDAO {
             e.printStackTrace();
         }
         return 0;
+    }
+
+    private int resolveActiveParkingId(Connection conn, String nomParking) throws SQLException {
+        if (nomParking == null || nomParking.isBlank()) return -1;
+        String sql = "SELECT idParking FROM parking WHERE actif = TRUE "
+                + "AND LOWER(TRIM(nom)) = LOWER(TRIM(?)) LIMIT 2";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, nomParking.trim());
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (!rs.next()) return -1;
+                int id = rs.getInt("idParking");
+                return rs.next() ? -1 : id;
+            }
+        }
     }
 
     private Reservation mapResultSetToReservation(ResultSet rs) throws SQLException {

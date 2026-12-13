@@ -16,4 +16,5 @@ module agencelocation.agencelocationjavafx {
 
     opens agencelocation.agencelocationjavafx to javafx.fxml;
     exports agencelocation.agencelocationjavafx;
+    exports utils;
 }

@@ -10,6 +10,7 @@ import utils.UiIcons;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
 import java.util.List;
+import java.util.Map;
 
 public class ParkingManagementView {
 
@@ -47,6 +48,7 @@ public class ParkingManagementView {
 
     // Parking sélectionné pour édition
     private Parking selectedParking;
+    private Map<Integer, Integer> placesDisponiblesParParking = Map.of();
 
     // Interface de callback pour la suppression
     public interface DeleteCallback {
@@ -154,8 +156,8 @@ public class ParkingManagementView {
         // Colonne Places Disponibles
         colPlacesDisponibles = new TableColumn<>("Places dispo.");
         colPlacesDisponibles.setCellValueFactory(data -> {
-            // TODO: Calculer les places disponibles
-            return new SimpleStringProperty("N/A");
+            Integer places = placesDisponiblesParParking.get(data.getValue().getIdParking());
+            return new SimpleStringProperty(places == null ? "—" : places < 0 ? "Inactif" : String.valueOf(places));
         });
         colPlacesDisponibles.setPrefWidth(100);
 
@@ -408,6 +410,11 @@ public class ParkingManagementView {
 
     public void refreshTable(List<Parking> parkings) {
         parkingTable.getItems().setAll(parkings == null ? List.of() : parkings);
+    }
+
+    public void refreshTable(List<Parking> parkings, Map<Integer, Integer> placesDisponibles) {
+        placesDisponiblesParParking = placesDisponibles == null ? Map.of() : Map.copyOf(placesDisponibles);
+        refreshTable(parkings);
     }
 
     // ===== GETTERS =====

@@ -6,8 +6,15 @@ import utils.DatabaseConnection;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 public class ParkingDAO {
+
+    public enum TransfertResultat {
+        SUCCES, PARKING_INTROUVABLE, PARKING_INACTIF, VEHICULE_INTROUVABLE,
+        VEHICULE_EN_COURS_DE_LOCATION, PARKING_COMPLET, ECHEC
+    }
 
     // ===== CRUD =====
 
@@ -241,23 +248,133 @@ public class ParkingDAO {
 
     // Compter le nombre de places disponibles dans un parking
     public int getAvailableSpaces(int parkingId) {
-        String sql = "SELECT capacite - (SELECT COUNT(*) FROM vehicule WHERE idParking = ? AND actif = TRUE) AS places_disponibles FROM parking WHERE idParking = ?";
+        String sql = "SELECT p.capacite - (SELECT COUNT(*) FROM vehicule v "
+                + "WHERE v.idParking = p.idParking AND v.actif = TRUE "
+                + "AND NOT EXISTS (SELECT 1 FROM reservation r JOIN contratlocation c "
+                + "ON c.idReservation = r.idReservation WHERE r.idVehicule = v.idVehicule "
+                + "AND c.statut = 'EN_COURS' AND c.dateDebutEffective <= CURRENT_TIMESTAMP)) AS places_disponibles "
+                + "FROM parking p WHERE p.idParking = ? AND p.actif = TRUE";
 
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, parkingId);
-            stmt.setInt(2, parkingId);
             ResultSet rs = stmt.executeQuery();
 
             if (rs.next()) {
-                return rs.getInt("places_disponibles");
+                return Math.max(0, rs.getInt("places_disponibles"));
             }
 
         } catch (SQLException e) {
             e.printStackTrace();
         }
         return 0;
+    }
+
+    /** Instantané des places libres, en comptant seulement les véhicules physiquement présents. */
+    public Map<Integer, Integer> getAvailableSpacesForAll() {
+        Map<Integer, Integer> result = new HashMap<>();
+        String sql = "SELECT p.idParking, CASE WHEN p.actif = FALSE THEN NULL ELSE "
+                + "GREATEST(0, p.capacite - COUNT(v.idVehicule)) END AS places_disponibles "
+                + "FROM parking p LEFT JOIN vehicule v ON v.idParking = p.idParking AND v.actif = TRUE "
+                + "AND NOT EXISTS (SELECT 1 FROM reservation r JOIN contratlocation c "
+                + "ON c.idReservation = r.idReservation WHERE r.idVehicule = v.idVehicule "
+                + "AND c.statut = 'EN_COURS' AND c.dateDebutEffective <= CURRENT_TIMESTAMP) "
+                + "GROUP BY p.idParking, p.capacite, p.actif";
+        try (Connection conn = DatabaseConnection.getInstance().getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                int id = rs.getInt("idParking");
+                int places = rs.getInt("places_disponibles");
+                result.put(id, rs.wasNull() ? -1 : places);
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return result;
+    }
+
+    /** Le modèle UML conserve les lieux sous forme de noms; un nom ambigu est refusé. */
+    public Parking getActiveUniqueByName(String nom) {
+        if (nom == null || nom.isBlank()) return null;
+        String sql = "SELECT * FROM parking WHERE actif = TRUE AND LOWER(TRIM(nom)) = LOWER(TRIM(?)) LIMIT 2";
+        try (Connection conn = DatabaseConnection.getInstance().getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, nom.trim());
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (!rs.next()) return null;
+                Parking parking = mapResultSetToParking(rs);
+                if (rs.next()) return null;
+                return parking;
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    /** Transfert physique confirmé par l'admin, protégé contre les locations actives et la saturation. */
+    public TransfertResultat transfererVehicule(int vehiculeId, int parkingId) {
+        String lockVehicle = "SELECT actif FROM vehicule WHERE idVehicule = ? FOR UPDATE";
+        String lockParking = "SELECT capacite, actif FROM parking WHERE idParking = ? FOR UPDATE";
+        String rented = "SELECT 1 FROM reservation r JOIN contratlocation c ON c.idReservation = r.idReservation "
+                + "WHERE r.idVehicule = ? AND c.statut = 'EN_COURS' "
+                + "AND c.dateDebutEffective <= CURRENT_TIMESTAMP LIMIT 1";
+        String occupancy = "SELECT COUNT(*) AS occupation FROM vehicule v WHERE v.idParking = ? "
+                + "AND v.actif = TRUE AND v.idVehicule <> ? AND NOT EXISTS ("
+                + "SELECT 1 FROM reservation r JOIN contratlocation c ON c.idReservation = r.idReservation "
+                + "WHERE r.idVehicule = v.idVehicule AND c.statut = 'EN_COURS' "
+                + "AND c.dateDebutEffective <= CURRENT_TIMESTAMP)";
+        try (Connection conn = DatabaseConnection.getInstance().getConnection()) {
+            boolean oldAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement stmt = conn.prepareStatement(lockVehicle)) {
+                    stmt.setInt(1, vehiculeId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next() || !rs.getBoolean("actif")) { conn.rollback(); return TransfertResultat.VEHICULE_INTROUVABLE; }
+                    }
+                }
+                int capacity;
+                try (PreparedStatement stmt = conn.prepareStatement(lockParking)) {
+                    stmt.setInt(1, parkingId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next()) { conn.rollback(); return TransfertResultat.PARKING_INTROUVABLE; }
+                        if (!rs.getBoolean("actif")) { conn.rollback(); return TransfertResultat.PARKING_INACTIF; }
+                        capacity = rs.getInt("capacite");
+                    }
+                }
+                try (PreparedStatement stmt = conn.prepareStatement(rented)) {
+                    stmt.setInt(1, vehiculeId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (rs.next()) { conn.rollback(); return TransfertResultat.VEHICULE_EN_COURS_DE_LOCATION; }
+                    }
+                }
+                try (PreparedStatement stmt = conn.prepareStatement(occupancy)) {
+                    stmt.setInt(1, parkingId);
+                    stmt.setInt(2, vehiculeId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (rs.next() && rs.getInt("occupation") >= capacity) {
+                            conn.rollback(); return TransfertResultat.PARKING_COMPLET;
+                        }
+                    }
+                }
+                try (PreparedStatement stmt = conn.prepareStatement("UPDATE vehicule SET idParking = ? WHERE idVehicule = ? AND actif = TRUE")) {
+                    stmt.setInt(1, parkingId);
+                    stmt.setInt(2, vehiculeId);
+                    if (stmt.executeUpdate() != 1) throw new SQLException("Le transfert du véhicule a échoué.");
+                }
+                conn.commit();
+                return TransfertResultat.SUCCES;
+            } catch (SQLException | RuntimeException e) {
+                conn.rollback();
+                throw e;
+            } finally { conn.setAutoCommit(oldAutoCommit); }
+        } catch (SQLException | RuntimeException e) {
+            e.printStackTrace();
+            return TransfertResultat.ECHEC;
+        }
     }
 
     // ===== MÉTHODE DE MAPPAGE =====

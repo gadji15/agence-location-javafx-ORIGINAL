@@ -43,7 +43,7 @@ public class ParkingController {
 
     private void loadParkings() {
         AsyncDataLoader.loadTable(view.getParkingTable(), parkingDAO::getAll,
-                view::refreshTable, "Aucun parking à afficher.");
+                this::refreshParkings, "Aucun parking à afficher.");
     }
 
     private void searchParkings() {
@@ -52,8 +52,12 @@ public class ParkingController {
             loadParkings();
         } else {
             AsyncDataLoader.loadTable(view.getParkingTable(), () -> parkingDAO.search(keyword),
-                    view::refreshTable, "Aucun parking trouvé.");
+                    this::refreshParkings, "Aucun parking trouvé.");
         }
+    }
+
+    private void refreshParkings(List<Parking> parkings) {
+        view.refreshTable(parkings, parkingDAO.getAvailableSpacesForAll());
     }
 
     private void saveParking() {
