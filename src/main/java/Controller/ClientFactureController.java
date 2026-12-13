@@ -13,12 +13,15 @@ import model.Vehicule;
 import utils.AsyncDataLoader;
 import utils.NotificationManager;
 import utils.PDFGenerator;
+import utils.PDFSaveDialog;
 import utils.SessionManager;
 import view.ClientFactureView;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class ClientFactureController {
 
@@ -195,11 +198,15 @@ public class ClientFactureController {
         }
 
         try {
-            String pdfPath = PDFGenerator.generateFacturePDF(facture, contrat, client, vehicule);
-            NotificationManager.showSuccess("PDF généré",
-                    "Facture #" + facture.getIdFacture() + " générée.\nFichier : " + pdfPath);
+            Optional<Path> outputPath = PDFSaveDialog.choosePath(view.getRoot(),
+                    "facture_" + facture.getIdFacture() + ".pdf");
+            if (outputPath.isEmpty()) return;
+
+            String pdfPath = PDFGenerator.generateFacturePDF(facture, contrat, client, vehicule, outputPath.get());
+            NotificationManager.showInformation("PDF enregistré",
+                    "Facture #" + facture.getIdFacture() + " enregistrée à :\n" + pdfPath);
         } catch (IOException | RuntimeException e) {
-            NotificationManager.showError("Erreur", "Impossible de générer le PDF : " + e.getMessage());
+            NotificationManager.showErrorMessage("Erreur", "Impossible de générer le PDF : " + e.getMessage());
         }
     }
 }

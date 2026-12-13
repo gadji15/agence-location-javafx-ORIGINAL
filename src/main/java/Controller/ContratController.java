@@ -21,10 +21,12 @@ import utils.FormatUtil;
 import utils.FormModalDialog;
 import utils.NotificationManager;
 import utils.PDFGenerator;
+import utils.PDFSaveDialog;
 import view.ContratManagementView;
 
 import java.util.List;
 import java.util.Optional;
+import java.nio.file.Path;
 
 public class ContratController {
 
@@ -451,13 +453,17 @@ public class ContratController {
         }
 
         try {
-            String pdfPath = PDFGenerator.generateContratPDF(contrat, client, vehicule);
-            NotificationManager.showSuccess("Contrat généré",
+            Optional<Path> outputPath = PDFSaveDialog.choosePath(view.getRoot(),
+                    "contrat_" + contrat.getIdContrat() + ".pdf");
+            if (outputPath.isEmpty()) return;
+
+            String pdfPath = PDFGenerator.generateContratPDF(contrat, client, vehicule, outputPath.get());
+            NotificationManager.showInformation("PDF enregistré",
                     "Le contrat #" + contrat.getIdContrat() + " a été généré en PDF.\n" +
                             "Montant : " + FormatUtil.formatFCFA(contrat.getMontantTotal()) +
-                            "\nFichier : " + pdfPath);
+                            "\nEnregistré à : " + pdfPath);
         } catch (java.io.IOException | RuntimeException e) {
-            NotificationManager.showError("Erreur", "Impossible de générer le PDF : " + e.getMessage());
+            NotificationManager.showErrorMessage("Erreur", "Impossible de générer le PDF : " + e.getMessage());
         }
     }
 

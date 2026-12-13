@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 public class PDFGenerator {
 
@@ -27,6 +28,12 @@ public class PDFGenerator {
 
     public static String generateFacturePDF(Facture facture, Contrat contrat, Client client, Vehicule vehicule)
             throws IOException {
+        return generateFacturePDF(facture, contrat, client, vehicule,
+                Path.of(PDF_DIR, "facture_" + facture.getIdFacture() + ".pdf"));
+    }
+
+    public static String generateFacturePDF(Facture facture, Contrat contrat, Client client, Vehicule vehicule,
+                                             Path outputPath) throws IOException {
         Map<String, String> values = commonValues(contrat, client, vehicule);
         values.put("factureId", Integer.toString(facture.getIdFacture()));
         values.put("date", formatDate(facture.getDateEmission()));
@@ -35,10 +42,16 @@ public class PDFGenerator {
         values.put("montantPaye", formatCurrency(facture.getMontantPaye()));
         values.put("resteAPayer", formatCurrency(facture.getResteAPayer()));
 
-        return generate("facture_template.html", "facture_" + facture.getIdFacture() + ".pdf", values);
+        return generate("facture_template.html", outputPath, values);
     }
 
     public static String generateContratPDF(Contrat contrat, Client client, Vehicule vehicule) throws IOException {
+        return generateContratPDF(contrat, client, vehicule,
+                Path.of(PDF_DIR, "contrat_" + contrat.getIdContrat() + ".pdf"));
+    }
+
+    public static String generateContratPDF(Contrat contrat, Client client, Vehicule vehicule, Path outputPath)
+            throws IOException {
         Map<String, String> values = commonValues(contrat, client, vehicule);
         values.put("contratId", Integer.toString(contrat.getIdContrat()));
         values.put("dateSignature", formatDate(contrat.getDateSignature()));
@@ -51,7 +64,7 @@ public class PDFGenerator {
         values.put("statut", statutLibelle);
         values.put("montantTotal", formatCurrency(contrat.getMontantTotal()));
 
-        return generate("contrat_template.html", "contrat_" + contrat.getIdContrat() + ".pdf", values);
+        return generate("contrat_template.html", outputPath, values);
     }
 
     private static Map<String, String> commonValues(Contrat contrat, Client client, Vehicule vehicule) {
@@ -86,8 +99,9 @@ public class PDFGenerator {
         return values;
     }
 
-    private static String generate(String templateName, String fileName, Map<String, String> values)
+    private static String generate(String templateName, Path outputPath, Map<String, String> values)
             throws IOException {
+        Objects.requireNonNull(outputPath, "Le chemin de sortie du PDF est obligatoire.");
         String resourcePath = "/templates/" + templateName;
         var templateUrl = PDFGenerator.class.getResource(resourcePath);
         if (templateUrl == null) {
@@ -105,10 +119,13 @@ public class PDFGenerator {
             throw new IOException("Le modèle " + templateName + " contient des champs non renseignés.");
         }
 
-        Path outputDirectory = Path.of(PDF_DIR);
+        Path outputFile = outputPath.toAbsolutePath().normalize();
+        Path outputDirectory = outputFile.getParent();
+        if (outputDirectory == null || outputFile.getFileName() == null) {
+            throw new IOException("L’emplacement choisi pour le PDF est invalide.");
+        }
         Files.createDirectories(outputDirectory);
-        Path outputFile = outputDirectory.resolve(fileName);
-        Path temporaryFile = Files.createTempFile(outputDirectory, fileName, ".tmp");
+        Path temporaryFile = Files.createTempFile(outputDirectory, outputFile.getFileName().toString(), ".tmp");
 
         try {
             try (OutputStream output = Files.newOutputStream(temporaryFile)) {

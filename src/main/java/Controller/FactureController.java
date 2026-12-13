@@ -8,10 +8,12 @@ import utils.AsyncDataLoader;
 import utils.FormatUtil;
 import utils.NotificationManager;
 import utils.PDFGenerator;
+import utils.PDFSaveDialog;
 import view.FactureManagementView;
 import view.PaiementDialog;
 
 import java.time.LocalDateTime;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
@@ -198,13 +200,17 @@ public class FactureController {
         }
 
         try {
-            String pdfPath = PDFGenerator.generateFacturePDF(facture, contrat, client, vehicule);
-            NotificationManager.showSuccess("PDF généré",
+            Optional<Path> outputPath = PDFSaveDialog.choosePath(view.getRoot(),
+                    "facture_" + facture.getIdFacture() + ".pdf");
+            if (outputPath.isEmpty()) return;
+
+            String pdfPath = PDFGenerator.generateFacturePDF(facture, contrat, client, vehicule, outputPath.get());
+            NotificationManager.showInformation("PDF enregistré",
                     "Facture #" + facture.getIdFacture() + " générée !\n" +
                             "Montant : " + FormatUtil.formatFCFA(facture.getMontantTotal()) +
-                            "\nFichier : " + pdfPath);
+                            "\nEnregistrée à : " + pdfPath);
         } catch (java.io.IOException | RuntimeException e) {
-            NotificationManager.showError("Erreur", "Impossible de générer le PDF : " + e.getMessage());
+            NotificationManager.showErrorMessage("Erreur", "Impossible de générer le PDF : " + e.getMessage());
         }
     }
 
