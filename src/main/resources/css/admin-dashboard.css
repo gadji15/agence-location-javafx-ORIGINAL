@@ -364,6 +364,38 @@
     -fx-text-fill: #1f2937;
 }
 
+/* Repères discrets et valeurs lisibles sur l'évolution mensuelle. */
+.monthly-reservations-chart .chart-vertical-grid-lines {
+    -fx-stroke: transparent;
+}
+
+.monthly-reservations-chart .chart-horizontal-grid-lines {
+    -fx-stroke: #e2e8f0;
+}
+
+.monthly-reservations-chart .axis .text {
+    -fx-fill: #475569;
+}
+
+.monthly-reservations-chart .axis-label {
+    -fx-text-fill: #334155;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.monthly-reservations-chart .default-color0.chart-bar {
+    -fx-bar-fill: #3498db;
+}
+
+.monthly-bar-value {
+    -fx-text-fill: #34495e;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-color: rgba(255, 255, 255, 0.92);
+    -fx-background-radius: 3;
+    -fx-padding: 1 4 1 4;
+}
+
 /* Palette fixe et cohérente avec la légende externe du graphique des réservations. */
 .status-pie-chart .default-color0.chart-pie { -fx-pie-color: #16a34a; }
 .status-pie-chart .default-color1.chart-pie { -fx-pie-color: #d97706; }

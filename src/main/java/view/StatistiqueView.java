@@ -2,11 +2,16 @@ package view;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Bounds;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.PieChart;
+import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
+import javafx.scene.Node;
 import javafx.scene.shape.Circle;
 import javafx.scene.layout.*;
 import javafx.scene.text.Text;
@@ -14,13 +19,22 @@ import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.time.Year;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class StatistiqueView {
 
     private VBox root;
     private VBox contentContainer;
+    private GridPane chartsRow;
+    private VBox monthlySection;
+    private VBox pieChartSection;
+    private Boolean chartsSideBySide;
 
     // Filtres
     private ComboBox<Integer> anneeComboBox;
@@ -30,6 +44,10 @@ public class StatistiqueView {
     // Composants d'affichage
     private GridPane cardsGrid;
     private BarChart<String, Number> monthlyChart;
+    private CategoryAxis monthlyXAxis;
+    private NumberAxis monthlyYAxis;
+    private StackPane monthlyChartContainer;
+    private Label monthlyEmptyLabel;
     private PieChart statusPieChart;
     private VBox statusLegend;
     private TableView<Map<String, Object>> topVehiculesTable;
@@ -73,10 +91,10 @@ public class StatistiqueView {
         cardsGrid = createCardsGrid();
 
         // Graphique d'évolution mensuelle
-        VBox chartSection = createMonthlyChartSection();
+        monthlySection = createMonthlyChartSection();
 
         // Graphique circulaire
-        VBox pieChartSection = createPieChartSection();
+        pieChartSection = createPieChartSection();
 
         // Top véhicules
         VBox topVehiculesSection = createTopVehiculesSection();
@@ -90,14 +108,58 @@ public class StatistiqueView {
                 filterBar,
                 dataStatusLabel,
                 cardsGrid,
-                chartSection,
-                pieChartSection,
+                chartsRow = createChartsRow(),
                 topVehiculesSection,
                 topClientsSection
         );
 
         root.getChildren().add(contentContainer);
         VBox.setVgrow(contentContainer, Priority.ALWAYS);
+        contentContainer.widthProperty().addListener((observable, oldWidth, newWidth) ->
+                configureChartsRow(newWidth.doubleValue()));
+        configureChartsRow(0);
+    }
+
+    private GridPane createChartsRow() {
+        GridPane row = new GridPane();
+        row.setHgap(15);
+        row.setVgap(15);
+        row.setMaxWidth(Double.MAX_VALUE);
+        return row;
+    }
+
+    private void configureChartsRow(double availableWidth) {
+        if (chartsRow == null || monthlySection == null || pieChartSection == null) return;
+
+        boolean sideBySide = availableWidth >= 1050;
+        if (chartsSideBySide != null && chartsSideBySide == sideBySide) return;
+        chartsSideBySide = sideBySide;
+
+        chartsRow.getChildren().clear();
+        chartsRow.getColumnConstraints().clear();
+        if (sideBySide) {
+            ColumnConstraints monthlyColumn = new ColumnConstraints();
+            monthlyColumn.setPercentWidth(64);
+            monthlyColumn.setHgrow(Priority.ALWAYS);
+            monthlyColumn.setFillWidth(true);
+            ColumnConstraints pieColumn = new ColumnConstraints();
+            pieColumn.setPercentWidth(36);
+            pieColumn.setHgrow(Priority.ALWAYS);
+            pieColumn.setFillWidth(true);
+            chartsRow.getColumnConstraints().addAll(monthlyColumn, pieColumn);
+            chartsRow.add(monthlySection, 0, 0);
+            chartsRow.add(pieChartSection, 1, 0);
+        } else {
+            ColumnConstraints fullWidthColumn = new ColumnConstraints();
+            fullWidthColumn.setPercentWidth(100);
+            fullWidthColumn.setHgrow(Priority.ALWAYS);
+            fullWidthColumn.setFillWidth(true);
+            chartsRow.getColumnConstraints().add(fullWidthColumn);
+            chartsRow.add(monthlySection, 0, 0);
+            chartsRow.add(pieChartSection, 0, 1);
+        }
+        GridPane.setHgrow(monthlySection, Priority.ALWAYS);
+        GridPane.setHgrow(pieChartSection, Priority.ALWAYS);
     }
 
     private FlowPane createFilterBar() {
@@ -194,6 +256,8 @@ public class StatistiqueView {
         VBox section = new VBox();
         section.setSpacing(10);
         section.setPadding(new Insets(15));
+        section.setMinWidth(0);
+        section.setMaxWidth(Double.MAX_VALUE);
         section.setStyle("-fx-background-color: white; -fx-background-radius: 8; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 8, 0, 0, 2);");
 
         Label title = new Label("Évolution mensuelle des réservations");
@@ -201,24 +265,222 @@ public class StatistiqueView {
         title.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
         // Création du graphique
-        CategoryAxis xAxis = new CategoryAxis();
-        NumberAxis yAxis = new NumberAxis();
-        monthlyChart = new BarChart<>(xAxis, yAxis);
-        monthlyChart.setTitle("Réservations par mois");
-        monthlyChart.setPrefHeight(300);
-        monthlyChart.setMaxWidth(Double.MAX_VALUE);
-        monthlyChart.setLegendVisible(true);
-        monthlyChart.setAnimated(false);
+        monthlyXAxis = new CategoryAxis();
+        monthlyXAxis.setSide(javafx.geometry.Side.BOTTOM);
+        monthlyXAxis.setLabel("Mois");
+        monthlyXAxis.setTickMarkVisible(true);
+        monthlyXAxis.setTickLabelsVisible(true);
+        monthlyXAxis.setTickLabelFill(Color.web("#334155"));
+        monthlyXAxis.setTickLabelFont(Font.font("System", 12));
+        monthlyXAxis.setTickLabelGap(4);
+        monthlyXAxis.setMinHeight(58);
+        monthlyXAxis.setPrefHeight(58);
 
-        section.getChildren().addAll(title, monthlyChart);
-        VBox.setVgrow(monthlyChart, Priority.ALWAYS);
+        monthlyYAxis = new NumberAxis();
+        monthlyYAxis.setLabel("Nombre de réservations");
+        monthlyYAxis.setLowerBound(0);
+        monthlyYAxis.setUpperBound(1);
+        monthlyYAxis.setTickUnit(1);
+        monthlyYAxis.setMinorTickVisible(false);
+        monthlyYAxis.setTickLabelsVisible(true);
+        monthlyYAxis.setTickLabelFill(Color.web("#475569"));
+        monthlyYAxis.setTickLabelFormatter(new NumberAxis.DefaultFormatter(monthlyYAxis) {
+            @Override
+            public String toString(Number value) {
+                return Integer.toString(value.intValue());
+            }
+        });
+
+        monthlyChart = new LabeledReservationsBarChart(monthlyXAxis, monthlyYAxis);
+        // BarChart peut appliquer ses réglages de skin pendant sa construction;
+        // réaffirmer ces propriétés ici garde les libellés de catégories visibles.
+        monthlyXAxis.setTickLabelsVisible(true);
+        monthlyYAxis.setTickLabelsVisible(true);
+        monthlyXAxis.setStyle("-fx-tick-label-fill: #334155; -fx-tick-label-font-size: 12px;");
+        monthlyChart.setTitle("Réservations par mois");
+        monthlyChart.setPrefHeight(320);
+        monthlyChart.setMaxWidth(Double.MAX_VALUE);
+        monthlyChart.setLegendVisible(false);
+        monthlyChart.setAnimated(false);
+        monthlyChart.getStyleClass().add("monthly-reservations-chart");
+
+        monthlyEmptyLabel = new Label("Aucune réservation pour la période sélectionnée");
+        monthlyEmptyLabel.setWrapText(true);
+        monthlyEmptyLabel.setStyle("-fx-text-fill: #64748b; -fx-font-size: 14; -fx-font-weight: 600;");
+        monthlyEmptyLabel.setAlignment(Pos.CENTER);
+        monthlyEmptyLabel.setMaxWidth(420);
+
+        monthlyChartContainer = new StackPane(monthlyChart, monthlyEmptyLabel);
+        monthlyChartContainer.setMinHeight(320);
+        monthlyChartContainer.setPrefHeight(320);
+        monthlyChartContainer.setMaxWidth(Double.MAX_VALUE);
+        monthlyChart.setManaged(false);
+        monthlyChart.setVisible(false);
+
+        section.getChildren().addAll(title, monthlyChartContainer);
+        VBox.setVgrow(monthlyChartContainer, Priority.ALWAYS);
         return section;
+    }
+
+    public void configureMonthlyYAxis(int maximumValue) {
+        int safeMaximum = Math.max(0, maximumValue);
+        int tickUnit = calculateIntegerTickUnit(safeMaximum);
+        double upperBound = Math.max(tickUnit,
+                (Math.ceil(safeMaximum / (double) tickUnit) + 1) * tickUnit);
+        monthlyYAxis.setAutoRanging(false);
+        monthlyYAxis.setLowerBound(0);
+        monthlyYAxis.setUpperBound(upperBound);
+        monthlyYAxis.setTickUnit(tickUnit);
+    }
+
+    public void setMonthlyChartYear(int year) {
+        ((LabeledReservationsBarChart) monthlyChart).setYear(year);
+    }
+
+    public void refreshMonthlyAxisLabels() {
+        monthlyXAxis.setTickLabelsVisible(true);
+        monthlyXAxis.setTickLabelFill(Color.web("#334155"));
+        monthlyXAxis.setMinHeight(58);
+        monthlyXAxis.setPrefHeight(58);
+        monthlyChart.requestLayout();
+    }
+
+    private int calculateIntegerTickUnit(int maximumValue) {
+        double roughUnit = Math.max(1, maximumValue / 5.0);
+        int magnitude = (int) Math.pow(10, Math.floor(Math.log10(roughUnit)));
+        double normalized = roughUnit / magnitude;
+        int multiplier = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+        return Math.max(1, multiplier * magnitude);
+    }
+
+    public void setMonthlyChartEmpty(boolean empty) {
+        monthlyChart.setManaged(!empty);
+        monthlyChart.setVisible(!empty);
+        monthlyEmptyLabel.setManaged(empty);
+        monthlyEmptyLabel.setVisible(empty);
+    }
+
+    private static final class LabeledReservationsBarChart extends BarChart<String, Number> {
+        private final Map<XYChart.Data<String, Number>, Label> dataLabels = new IdentityHashMap<>();
+        private final Map<XYChart.Data<String, Number>, double[]> dataLabelSizes = new IdentityHashMap<>();
+        private final Map<XYChart.Data<String, Number>, Node> barsByData = new IdentityHashMap<>();
+        private final Map<XYChart.Data<String, Number>, Tooltip> tooltipsByData = new IdentityHashMap<>();
+        private int year = Year.now().getValue();
+
+        private LabeledReservationsBarChart(CategoryAxis xAxis, NumberAxis yAxis) {
+            super(xAxis, yAxis);
+        }
+
+        private void setYear(int year) {
+            this.year = year;
+        }
+
+        @Override
+        protected void layoutPlotChildren() {
+            super.layoutPlotChildren();
+            Set<XYChart.Data<String, Number>> currentData =
+                    Collections.newSetFromMap(new IdentityHashMap<>());
+            for (XYChart.Series<String, Number> series : getData()) {
+                for (XYChart.Data<String, Number> data : series.getData()) {
+                    currentData.add(data);
+                    Node bar = data.getNode();
+                    if (bar == null || data.getYValue() == null) continue;
+
+                    Bounds bounds = bar.getBoundsInParent();
+                    if (bounds.getWidth() <= 0) continue;
+
+                    int value = data.getYValue().intValue();
+                    Label label = dataLabels.computeIfAbsent(data, item -> createDataLabel());
+                    String labelText = Integer.toString(value);
+                    if (!labelText.equals(label.getText())) {
+                        label.setText(labelText);
+                        updateDataLabelSize(data, label);
+                    }
+
+                    Node previousBar = barsByData.put(data, bar);
+                    if (previousBar != bar) {
+                        Tooltip previousTooltip = tooltipsByData.remove(data);
+                        if (previousBar != null && previousTooltip != null) {
+                            Tooltip.uninstall(previousBar, previousTooltip);
+                        }
+                        Tooltip tooltip = new Tooltip();
+                        tooltipsByData.put(data, tooltip);
+                        Tooltip.install(bar, tooltip);
+                    }
+                    Tooltip tooltip = tooltipsByData.get(data);
+                    String tooltipText = fullMonthName(data.getXValue()) + " "
+                            + year + " : " + value + " réservation(s)";
+                    if (!tooltipText.equals(tooltip.getText())) tooltip.setText(tooltipText);
+
+                    double[] size = dataLabelSizes.get(data);
+                    double width = size[0];
+                    double height = size[1];
+                    double x = bounds.getMinX() + (bounds.getWidth() - width) / 2;
+                    double y = Math.max(2, bounds.getMinY() - height - 4);
+                    if (Math.abs(label.getLayoutX() - x) > 0.5
+                            || Math.abs(label.getLayoutY() - y) > 0.5
+                            || Math.abs(label.getWidth() - width) > 0.5
+                            || Math.abs(label.getHeight() - height) > 0.5) {
+                        label.resizeRelocate(x, y, width, height);
+                    }
+                }
+            }
+
+            Iterator<Map.Entry<XYChart.Data<String, Number>, Label>> iterator =
+                    dataLabels.entrySet().iterator();
+            while (iterator.hasNext()) {
+                Map.Entry<XYChart.Data<String, Number>, Label> entry = iterator.next();
+                if (currentData.contains(entry.getKey())) continue;
+
+                getPlotChildren().remove(entry.getValue());
+                dataLabelSizes.remove(entry.getKey());
+                Node bar = barsByData.remove(entry.getKey());
+                Tooltip tooltip = tooltipsByData.remove(entry.getKey());
+                if (bar != null && tooltip != null) Tooltip.uninstall(bar, tooltip);
+                iterator.remove();
+            }
+        }
+
+        private Label createDataLabel() {
+            Label label = new Label();
+            label.getStyleClass().add("monthly-bar-value");
+            label.setMouseTransparent(true);
+            getPlotChildren().add(label);
+            label.applyCss();
+            return label;
+        }
+
+        private void updateDataLabelSize(XYChart.Data<String, Number> data, Label label) {
+            label.applyCss();
+            label.autosize();
+            dataLabelSizes.put(data, new double[]{label.getWidth(), label.getHeight()});
+        }
+
+        private String fullMonthName(String abbreviation) {
+            return switch (abbreviation) {
+                case "Jan" -> "Janvier";
+                case "Fév" -> "Février";
+                case "Mar" -> "Mars";
+                case "Avr" -> "Avril";
+                case "Mai" -> "Mai";
+                case "Juin" -> "Juin";
+                case "Juil" -> "Juillet";
+                case "Aoû" -> "Août";
+                case "Sep" -> "Septembre";
+                case "Oct" -> "Octobre";
+                case "Nov" -> "Novembre";
+                case "Déc" -> "Décembre";
+                default -> abbreviation;
+            };
+        }
     }
 
     private VBox createPieChartSection() {
         VBox section = new VBox();
         section.setSpacing(10);
         section.setPadding(new Insets(15));
+        section.setMinWidth(0);
+        section.setMaxWidth(Double.MAX_VALUE);
         section.setStyle("-fx-background-color: white; -fx-background-radius: 8; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 8, 0, 0, 2);");
 
         Label title = new Label("Répartition des réservations par statut");
@@ -228,7 +490,7 @@ public class StatistiqueView {
         statusPieChart = new PieChart();
         statusPieChart.setTitle("Statut des réservations");
         statusPieChart.setPrefSize(620, 320);
-        statusPieChart.setMinSize(320, 280);
+        statusPieChart.setMinSize(220, 260);
         statusPieChart.setMaxWidth(Double.MAX_VALUE);
         statusPieChart.getStyleClass().add("status-pie-chart");
         statusPieChart.setLabelsVisible(false);
@@ -238,11 +500,11 @@ public class StatistiqueView {
 
         statusLegend = new VBox(14);
         statusLegend.setAlignment(Pos.CENTER_LEFT);
-        statusLegend.setPrefWidth(250);
-        statusLegend.setMinWidth(210);
-        statusLegend.setPadding(new Insets(16));
+        statusLegend.setPrefWidth(205);
+        statusLegend.setMinWidth(175);
+        statusLegend.setPadding(new Insets(10));
 
-        HBox pieContainer = new HBox(24);
+        HBox pieContainer = new HBox(12);
         pieContainer.setAlignment(Pos.CENTER);
         pieContainer.setMinHeight(320);
         HBox.setHgrow(statusPieChart, Priority.ALWAYS);
@@ -317,9 +579,16 @@ public class StatistiqueView {
     }
 
     /** Displays an explicit legend outside the chart's automatic label layout. */
-    public void setStatusLegend(List<String> labels) {
+    public void setStatusLegend(List<String> labels, int total) {
         statusLegend.getChildren().clear();
         if (labels == null) return;
+
+        Label totalLabel = new Label(total == 0
+                ? "Aucune réservation sur cette période"
+                : "Total : " + total + " réservation(s)");
+        totalLabel.setStyle("-fx-text-fill: #64748b; -fx-font-size: 12px; -fx-font-weight: bold;");
+        totalLabel.setWrapText(true);
+        statusLegend.getChildren().add(totalLabel);
 
         String[] colors = {"#16a34a", "#d97706", "#dc2626", "#64748b"};
         for (int index = 0; index < labels.size(); index++) {
