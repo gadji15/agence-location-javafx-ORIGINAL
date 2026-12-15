@@ -94,7 +94,7 @@ public class ClientDashboardController {
                 System.out.println("🚪 Déconnexion client");
                 SessionManager.getInstance().logout();
                 if (mainController != null) {
-                    mainController.showClientLogin();
+                    mainController.showLogin();
                 }
             }
         });

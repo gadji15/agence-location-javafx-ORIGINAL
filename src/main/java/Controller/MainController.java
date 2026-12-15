@@ -1,19 +1,16 @@
 package Controller;
 
 import javafx.stage.Stage;
-import view.AdminLoginView;
-import view.ClientLoginView;
 import view.ClientRegisterView;
+import view.LoginView;
 
 public class MainController {
 
     private Stage primaryStage;
-    private ClientLoginView clientLoginView;
-    private ClientLoginController clientLoginController;
+    private LoginView loginView;
+    private LoginController loginController;
     private ClientRegisterView clientRegisterView;
     private ClientRegisterController clientRegisterController;
-    private AdminLoginView adminLoginView;
-    private AdminLoginController adminLoginController;
 
     private double windowWidth;
     private double windowHeight;
@@ -27,7 +24,7 @@ public class MainController {
         System.out.println("🚀 MainController initialisé");
 
         setupWindowListeners();
-        showClientLogin();
+        showLogin();
     }
 
     private void setupWindowListeners() {
@@ -80,22 +77,20 @@ public class MainController {
         }
     }
 
-    // ===== AFFICHER LA CONNEXION CLIENT AVEC NETTOYAGE =====
-    public void showClientLogin() {
-        System.out.println("📱 showClientLogin() appelée");
+    // ===== AFFICHER L'UNIQUE ÉCRAN DE CONNEXION =====
+    public void showLogin() {
         saveWindowState();
 
-        if (clientLoginView == null) {
-            System.out.println("   Création de ClientLoginView");
-            clientLoginView = new ClientLoginView(primaryStage);
-            clientLoginController = new ClientLoginController(clientLoginView, this);
+        if (loginView == null) {
+            loginView = new LoginView(primaryStage);
+            loginController = new LoginController(loginView, this);
         }
 
-        // ===== NETTOYER LES CHAMPS =====
-        clientLoginView.clearFields();
+        loginController.reset();
+        loginView.clearFields();
 
-        primaryStage.setScene(clientLoginView.getScene());
-        primaryStage.setTitle("Agence de Location - Espace Client");
+        primaryStage.setScene(loginView.getScene());
+        primaryStage.setTitle("Agence de Location - Connexion");
         restoreWindowState();
         primaryStage.show();
     }
@@ -120,23 +115,4 @@ public class MainController {
         primaryStage.show();
     }
 
-    // ===== AFFICHER LA CONNEXION ADMIN AVEC NETTOYAGE =====
-    public void showAdminLogin() {
-        System.out.println("🔐 showAdminLogin() appelée");
-        saveWindowState();
-
-        if (adminLoginView == null) {
-            System.out.println("   Création de AdminLoginView");
-            adminLoginView = new AdminLoginView(primaryStage);
-            adminLoginController = new AdminLoginController(adminLoginView, this);
-        }
-
-        // ===== NETTOYER LES CHAMPS =====
-        adminLoginView.clearFields();
-
-        primaryStage.setScene(adminLoginView.getScene());
-        primaryStage.setTitle("Agence de Location - Connexion Admin");
-        restoreWindowState();
-        primaryStage.show();
-    }
 }

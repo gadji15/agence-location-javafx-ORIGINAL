@@ -121,7 +121,7 @@ public class AdminDashboardController {
                 System.out.println("🚪 Déconnexion admin");
                 SessionManager.getInstance().logout();
                 if (mainController != null) {
-                    mainController.showClientLogin();
+                    mainController.showLogin();
                 }
             }
         });

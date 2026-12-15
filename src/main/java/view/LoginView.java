@@ -11,7 +11,7 @@ import javafx.stage.Stage;
 import utils.UiIcons;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 
-public class ClientLoginView {
+public class LoginView {
 
     private Stage stage;
     private Scene scene;
@@ -22,10 +22,9 @@ public class ClientLoginView {
     private PasswordField passwordField;
     private Button loginButton;
     private Label errorLabel;
-    private Hyperlink adminLink;
     private Hyperlink registerLink;
 
-    public ClientLoginView(Stage stage) {
+    public LoginView(Stage stage) {
         this.stage = stage;
         initUI();
     }
@@ -76,7 +75,7 @@ public class ClientLoginView {
             System.out.println("ℹ️ CSS client-login.css non trouvé - styles inline utilisés");
         }
 
-        stage.setTitle("Agence de Location - Espace Client");
+        stage.setTitle("Agence de Location - Connexion");
         stage.setScene(scene);
         stage.setResizable(true);
         stage.setMinWidth(650);
@@ -109,16 +108,16 @@ public class ClientLoginView {
         }
         logoContainer.getChildren().add(logo);
 
-        // Icône client
-        Label clientIcon = new Label();
-        UiIcons.apply(clientIcon, FontAwesomeSolid.USER_CIRCLE, "#2ecc71", 28);
-        clientIcon.setStyle("-fx-alignment: center; -fx-padding: 0 0 2 0;");
+        // Icône commune aux différents rôles
+        Label accountIcon = new Label();
+        UiIcons.apply(accountIcon, FontAwesomeSolid.USER_CIRCLE, "#2ecc71", 28);
+        accountIcon.setStyle("-fx-alignment: center; -fx-padding: 0 0 2 0;");
 
         // Titre
         Label titleLabel = new Label("Agence Auto");
         titleLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50; -fx-alignment: center;");
 
-        Label subtitleLabel = new Label("Espace Client");
+        Label subtitleLabel = new Label("Accédez à votre espace");
         subtitleLabel.setStyle("-fx-font-size: 12; -fx-text-fill: #7f8c8d; -fx-padding: 0 0 10 0; -fx-alignment: center;");
 
         // Séparateur
@@ -147,14 +146,9 @@ public class ClientLoginView {
         errorLabel.setVisible(false);
 
         // Lien vers l'inscription
-        registerLink = new Hyperlink("Créer un compte");
+        registerLink = new Hyperlink("Créer un compte client");
         UiIcons.apply(registerLink, FontAwesomeSolid.USER_PLUS, "#2ecc71", 13);
         registerLink.setStyle("-fx-font-size: 11.5; -fx-text-fill: #2ecc71; -fx-padding: 5 0 0 0; -fx-alignment: center;");
-
-        // Lien vers l'espace admin
-        adminLink = new Hyperlink("Accéder à l'espace administrateur");
-        UiIcons.apply(adminLink, FontAwesomeSolid.USER_SHIELD, "#3498db", 13);
-        adminLink.setStyle("-fx-font-size: 11.5; -fx-text-fill: #3498db; -fx-padding: 5 0 0 0; -fx-alignment: center;");
 
         // Pied de page
         Label footerLabel = new Label("© 2026 Agence Auto");
@@ -163,7 +157,7 @@ public class ClientLoginView {
         // Assemblage
         panel.getChildren().addAll(
                 logoContainer,
-                clientIcon,
+                accountIcon,
                 titleLabel,
                 subtitleLabel,
                 separator,
@@ -172,7 +166,6 @@ public class ClientLoginView {
                 loginButton,
                 errorLabel,
                 registerLink,
-                adminLink,
                 footerLabel
         );
 
@@ -189,7 +182,7 @@ public class ClientLoginView {
 
         emailField = new TextField();
         emailField.setStyle("-fx-pref-height: 33; -fx-background-color: #f8f9fa; -fx-background-radius: 6; -fx-border-color: #dde1e6; -fx-border-radius: 6; -fx-border-width: 1; -fx-padding: 0 12 0 12; -fx-font-size: 13;");
-        emailField.setPromptText("client@email.com");
+        emailField.setPromptText("votre@email.com");
         emailField.setPrefHeight(33);
 
         box.getChildren().addAll(label, emailField);
@@ -256,7 +249,6 @@ public class ClientLoginView {
     public PasswordField getPasswordField() { return passwordField; }
     public Button getLoginButton() { return loginButton; }
     public Label getErrorLabel() { return errorLabel; }
-    public Hyperlink getAdminLink() { return adminLink; }
     public Hyperlink getRegisterLink() { return registerLink; }
     public Scene getScene() { return scene; }
     public Stage getStage() { return stage; }

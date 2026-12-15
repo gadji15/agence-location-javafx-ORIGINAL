@@ -414,21 +414,27 @@ public class ReservationManagementView {
                 if (empty || vehicule == null) {
                     setText(null);
                     setTextFill(Color.web("#34495e"));
+                    setStyle("");
                     return;
                 }
 
                 VehicleAvailability availability = vehicleAvailability.get(vehicule.getIdVehicule());
                 if (availabilityCheckRunning && hasValidDateRange()) {
-                    setText("Vérification… · " + vehicleLabel(vehicule));
-                    setTextFill(Color.web("#64748b"));
+                    setVehicleCell("Vérification… · " + vehicleLabel(vehicule), "#64748b");
                 } else if (availability != null) {
-                    setText((availability.isAvailable ? "Disponible · " : "Indisponible · ")
-                            + vehicleLabel(vehicule));
-                    setTextFill(Color.web(availability.isAvailable ? "#16834a" : "#c0392b"));
+                    setVehicleCell((availability.isAvailable ? "Disponible · " : "Indisponible · ")
+                            + vehicleLabel(vehicule), availability.isAvailable ? "#16834a" : "#c0392b");
                 } else {
-                    setText(vehicleLabel(vehicule));
-                    setTextFill(Color.web("#34495e"));
+                    setVehicleCell(vehicleLabel(vehicule), "#34495e");
                 }
+            }
+
+            private void setVehicleCell(String text, String color) {
+                setText(text);
+                setTextFill(Color.web(color));
+                // Les règles CSS globales des ComboBox écrasent setTextFill.
+                // Un style local garde l'état vert/rouge dans la liste et la valeur sélectionnée.
+                setStyle("-fx-text-fill: " + color + ";");
             }
         };
     }

@@ -103,20 +103,6 @@
     -fx-translate-y: 1;
 }
 
-/* Lien vers l'admin */
-.admin-link {
-    -fx-text-fill: #3498db;
-    -fx-font-size: 12;
-    -fx-underline: true;
-    -fx-cursor: hand;
-    -fx-padding: 10 0 0 0;
-    -fx-alignment: center;
-}
-
-.admin-link:hover {
-    -fx-text-fill: #2471a3;
-}
-
 /* Lien inscription */
 .register-link {
     -fx-text-fill: #2ecc71;

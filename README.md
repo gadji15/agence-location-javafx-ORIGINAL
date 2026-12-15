@@ -1,4 +1,4 @@
-# Agence de location de véhicules — JavaFX
+/# Agence de location de véhicules — JavaFX
 
 Application desktop Java (JavaFX + MySQL/MariaDB) qui informatise la gestion d'une agence de location de véhicules : clients, véhicules, parkings, réservations, contrats, factures, paiements et sanctions, avec un **espace administrateur** et un **espace client**.
 

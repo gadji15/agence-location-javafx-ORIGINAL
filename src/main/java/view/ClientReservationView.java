@@ -5,6 +5,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
 import model.Parking;
 import model.Reservation;
 import model.Vehicule;
@@ -49,6 +50,8 @@ public class ClientReservationView {
     private DatePicker dateFinPicker;
     private Label availabilityMessageLabel;
     private Button applySuggestedDatesButton;
+    private Map<Integer, Boolean> vehicleAvailability = Map.of();
+    private boolean checkingVehicleAvailability;
 
     // ===== CHANGEMENT : ComboBox<Parking> au lieu de TextField =====
     private ComboBox<Parking> lieuPriseEnChargeComboBox;
@@ -179,6 +182,7 @@ public class ClientReservationView {
         vehiculeComboBox.setPromptText("Sélectionner un véhicule...");
         vehiculeComboBox.setPrefWidth(250);
         vehiculeComboBox.getStyleClass().add("input-field");
+        configureVehicleCells();
 
         formGrid.add(vehiculeLabel, 0, row);
         formGrid.add(vehiculeComboBox, 1, row);
@@ -608,7 +612,8 @@ public class ClientReservationView {
         availabilityMessageLabel.setText(message);
         String color = available ? "#16834a"
                 : message != null && (message.startsWith("Indisponible")
-                || message.startsWith("La date") || message.startsWith("Véhicule indisponible"))
+                || message.startsWith("La date") || message.startsWith("Véhicule indisponible")
+                || message.startsWith("Aucun véhicule disponible"))
                 ? "#c0392b" : "#64748b";
         availabilityMessageLabel.setStyle("-fx-text-fill: "
                 + color
@@ -623,6 +628,7 @@ public class ClientReservationView {
 
     public void loadVehicules(List<Vehicule> vehicules) {
         vehiculeComboBox.getItems().clear();
+        vehicleAvailability = Map.of();
         if (vehicules != null) {
             vehiculeComboBox.getItems().addAll(vehicules);
             vehiculeComboBox.setConverter(new javafx.util.StringConverter<Vehicule>() {
@@ -636,6 +642,50 @@ public class ClientReservationView {
                 }
             });
         }
+        configureVehicleCells();
+    }
+
+    /** Affiche l'état de chaque véhicule selon la période actuellement choisie. */
+    public void updateVehicleAvailability(Map<Integer, Boolean> availability, boolean checking) {
+        vehicleAvailability = availability == null ? Map.of() : Map.copyOf(availability);
+        checkingVehicleAvailability = checking;
+        configureVehicleCells();
+    }
+
+    private void configureVehicleCells() {
+        if (vehiculeComboBox == null) return;
+        vehiculeComboBox.setCellFactory(list -> createVehicleCell());
+        vehiculeComboBox.setButtonCell(createVehicleCell());
+    }
+
+    private ListCell<Vehicule> createVehicleCell() {
+        return new ListCell<>() {
+            @Override
+            protected void updateItem(Vehicule vehicule, boolean empty) {
+                super.updateItem(vehicule, empty);
+                if (empty || vehicule == null) {
+                    setText(null);
+                    setStyle("");
+                    return;
+                }
+
+                String label = vehicule.getMarque() + " " + vehicule.getModele()
+                        + " - " + vehicule.getImmatriculation();
+                Boolean available = vehicleAvailability.get(vehicule.getIdVehicule());
+                String color = "#34495e";
+                if (checkingVehicleAvailability) {
+                    label = "Vérification… · " + label;
+                    color = "#64748b";
+                } else if (available != null) {
+                    label = (available ? "Disponible · " : "Indisponible · ") + label;
+                    color = available ? "#16834a" : "#c0392b";
+                }
+                setText(label);
+                // Le style local prévaut sur les couleurs génériques des ComboBox.
+                setTextFill(Color.web(color));
+                setStyle("-fx-text-fill: " + color + ";");
+            }
+        };
     }
 
     // ===== NOUVELLE MÉTHODE : CHARGER LES PARKINGS =====

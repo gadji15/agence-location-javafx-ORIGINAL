@@ -21,6 +21,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.HashMap;
 
 public class ClientReservationController {
 
@@ -289,62 +291,101 @@ public class ClientReservationController {
         Vehicule vehicule = view.getVehiculeComboBox().getValue();
         LocalDate debut = view.getDateDebutPicker().getValue();
         LocalDate fin = view.getDateFinPicker().getValue();
-        if (vehicule == null || debut == null || fin == null) {
-            view.setAvailabilityMessage("Choisissez un véhicule et des dates pour vérifier la disponibilité.", false, false);
+        if (debut == null || fin == null) {
+            view.updateVehicleAvailability(Map.of(), false);
+            view.setAvailabilityMessage("Choisissez des dates pour vérifier la disponibilité des véhicules.", false, false);
             view.setSubmitDisabled(true);
             return;
         }
         if (!fin.isAfter(debut)) {
+            view.updateVehicleAvailability(Map.of(), false);
             view.setAvailabilityMessage("La date de fin doit être postérieure à la date de début.", false, false);
+            view.setSubmitDisabled(true);
+            return;
+        }
+
+        List<Vehicule> vehicules = List.copyOf(view.getVehiculeComboBox().getItems());
+        if (vehicules.isEmpty()) {
+            view.updateVehicleAvailability(Map.of(), false);
+            view.setAvailabilityMessage("Aucun véhicule actif à vérifier.", false, false);
             view.setSubmitDisabled(true);
             return;
         }
 
         LocalDateTime start = debut.atTime(10, 0);
         LocalDateTime end = fin.atTime(10, 0);
-        int vehicleId = vehicule.getIdVehicule();
+        List<Integer> vehicleIds = vehicules.stream().map(Vehicule::getIdVehicule).toList();
+        view.updateVehicleAvailability(Map.of(), true);
         view.setAvailabilityMessage("Vérification des disponibilités pour ces dates…", false, false);
         view.setSubmitDisabled(true);
 
         AsyncDataLoader.load(
-                () -> reservationDAO.getReservationsBloquantes(List.of(vehicleId), start),
+                () -> reservationDAO.getReservationsBloquantes(vehicleIds, start),
                 reservations -> {
                     if (requestVersion != availabilityRequestVersion
-                            || !isCurrentAvailabilityRequest(vehicleId, start, end)) {
+                            || !isCurrentAvailabilityRequest(start, end)) {
                         return;
                     }
-                    List<Reservation> conflicts = reservations.stream()
+
+                    Map<Integer, List<Reservation>> reservationsByVehicle = new HashMap<>();
+                    for (Reservation reservation : reservations) {
+                        reservationsByVehicle.computeIfAbsent(reservation.getIdVehicule(), key -> new ArrayList<>())
+                                .add(reservation);
+                    }
+                    Map<Integer, Boolean> availability = new HashMap<>();
+                    for (Vehicule option : vehicules) {
+                        boolean hasConflict = reservationsByVehicle
+                                .getOrDefault(option.getIdVehicule(), List.of()).stream()
+                                .anyMatch(r -> !r.getDateDebut().isAfter(end) && !r.getDateFin().isBefore(start));
+                        availability.put(option.getIdVehicule(), !hasConflict);
+                    }
+                    view.updateVehicleAvailability(availability, false);
+
+                    if (vehicule == null) {
+                        long availableCount = availability.values().stream().filter(Boolean::booleanValue).count();
+                        if (availableCount == 0) {
+                            view.setAvailabilityMessage("Aucun véhicule disponible pour cette période (0/"
+                                    + availability.size() + ").", false, false);
+                        } else {
+                            view.setAvailabilityMessage("Disponibles : " + availableCount + "/"
+                                    + availability.size() + " véhicules pour cette période.", true, false);
+                        }
+                        view.setSubmitDisabled(true);
+                        return;
+                    }
+
+                    List<Reservation> periods = reservationsByVehicle
+                            .getOrDefault(vehicule.getIdVehicule(), List.of());
+                    List<Reservation> conflicts = periods.stream()
                             .filter(r -> !r.getDateDebut().isAfter(end) && !r.getDateFin().isBefore(start))
                             .toList();
                     if (conflicts.isEmpty()) {
                         view.setAvailabilityMessage("Véhicule disponible pour la période choisie.", true, false);
                         view.setSubmitDisabled(false);
-                        return;
-                    }
-
-                    LocalDateTime[] next = findNextCompatiblePeriod(start, end, reservations);
-                    if (next != null) {
-                        suggestedStart = next[0];
-                        suggestedEnd = next[1];
-                        view.setAvailabilityMessage("Indisponible pour ces dates · prochain créneau compatible : "
-                                + formatDate(next[0]) + "–" + formatDate(next[1]), false, true);
                     } else {
-                        view.setAvailabilityMessage("Véhicule indisponible pour cette période.", false, false);
+                        LocalDateTime[] next = findNextCompatiblePeriod(start, end, periods);
+                        if (next != null) {
+                            suggestedStart = next[0];
+                            suggestedEnd = next[1];
+                            view.setAvailabilityMessage("Indisponible pour ces dates · prochain créneau compatible : "
+                                    + formatDate(next[0]) + "–" + formatDate(next[1]), false, true);
+                        } else {
+                            view.setAvailabilityMessage("Véhicule indisponible pour cette période.", false, false);
+                        }
+                        view.setSubmitDisabled(true);
                     }
-                    view.setSubmitDisabled(true);
                 },
                 exception -> {
-                    if (requestVersion != availabilityRequestVersion) return;
+                    if (requestVersion != availabilityRequestVersion || !isCurrentAvailabilityRequest(start, end)) return;
+                    view.updateVehicleAvailability(Map.of(), false);
                     view.setAvailabilityMessage("Vérification impossible. Réessayez avant de confirmer.", false, false);
                     view.setSubmitDisabled(true);
                 }
         );
     }
 
-    private boolean isCurrentAvailabilityRequest(int vehicleId, LocalDateTime start, LocalDateTime end) {
-        Vehicule selected = view.getVehiculeComboBox().getValue();
-        return selected != null && selected.getIdVehicule() == vehicleId
-                && view.getDateDebutPicker().getValue() != null
+    private boolean isCurrentAvailabilityRequest(LocalDateTime start, LocalDateTime end) {
+        return view.getDateDebutPicker().getValue() != null
                 && view.getDateFinPicker().getValue() != null
                 && view.getDateDebutPicker().getValue().atTime(10, 0).equals(start)
                 && view.getDateFinPicker().getValue().atTime(10, 0).equals(end);

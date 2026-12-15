@@ -55,7 +55,7 @@ public class ClientRegisterController {
                 System.out.println("🔑 Retour vers la connexion");
                 view.clearError();
                 if (mainController != null) {
-                    mainController.showClientLogin();
+                    mainController.showLogin();
                 }
             }
         });
@@ -124,7 +124,7 @@ public class ClientRegisterController {
                 @Override
                 public void handle(ActionEvent event) {
                     if (mainController != null) {
-                        mainController.showClientLogin();
+                        mainController.showLogin();
                     }
                 }
             });
